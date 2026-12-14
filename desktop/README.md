@@ -25,6 +25,14 @@ Friends without the app can open `http://<host address>:47820` in any browser.
 On first host, macOS/Windows may ask whether to allow incoming connections — allow it, or
 friends can't reach you. Games are saved on the host and come back when it hosts again.
 
+## On the web
+
+The same game runs at **https://visprasadh.github.io/payup/** with nothing to install:
+Host in your browser (keep the tab open) and send friends the code or link. There, the host's
+tab keeps the tables (`game/table.js`, saved in the browser) and serves friends over WebRTC.
+Web and desktop players can share a table. `npm run build:web` builds the site into `site/`;
+`.github/workflows/pages.yml` publishes it on every push to `main`.
+
 ## Online play
 
 Online play is peer-to-peer WebRTC ([Trystero](https://github.com/dmotz/trystero)):

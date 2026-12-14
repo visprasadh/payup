@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pay Up!</title>
+<meta name="description" content="The property-trading board game. Host a table in your browser and play with friends anywhere.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--paper:#ebe4d5;--card:#f5efe2;--ink:#2b2a33;--inkrgb:43,42,51;--ink2:rgba(43,42,51,.64);--onb:#f8f3e8;--onc:#1d1c23;
+  --pink:#d4418a;--blue:#1d629f;--yellow:#eec23d;--green:#2e875a;--err:#b3123f;--blend:multiply;
+  --fd:'Bricolage Grotesque',system-ui,sans-serif;--fm:'DM Mono',ui-monospace,monospace;color-scheme:light}
+:root[data-theme=dark]{--paper:#16151b;--card:#201f26;--ink:#e9e3d4;--inkrgb:233,227,212;--ink2:rgba(233,227,212,.6);--onb:#f5efe2;
+  --pink:#c4457f;--blue:#3a77b1;--yellow:#cfa93c;--green:#3b9466;--err:#ff8aa6;--blend:screen;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--fd);-webkit-font-smoothing:antialiased;font-size:15px;display:grid;place-items:center;padding:32px}
+main{width:100%;max-width:860px}
+h1{font-size:clamp(64px,11vw,116px);line-height:.9;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+.riso{position:relative;display:inline-block;color:var(--blue);mix-blend-mode:var(--blend);isolation:isolate}
+.riso::after{content:attr(data-t);position:absolute;left:0;top:0;color:var(--pink);transform:translate(.055em,.045em);mix-blend-mode:var(--blend);pointer-events:none;white-space:nowrap}
+.lede{color:var(--ink2);font-size:18px;margin:0 0 28px}
+label.name{display:flex;flex-direction:column;gap:6px;font-weight:700;margin-bottom:26px;max-width:380px}
+input{font-family:var(--fd);font-size:17px;border:1.5px solid var(--ink);background:var(--card);padding:10px 12px;border-radius:2px;color:var(--ink);width:100%}
+input:focus{outline:3px solid color-mix(in srgb,var(--yellow) 70%,transparent);outline-offset:1px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+@media (max-width:720px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1.5px solid var(--ink);padding:20px 22px;box-shadow:5px 5px 0 var(--blue);display:flex;flex-direction:column;gap:12px}
+.card.join{box-shadow:5px 5px 0 var(--pink)}
+h2{margin:0;font-size:26px;font-weight:800}
+p{margin:0}
+.muted{color:var(--ink2)}
+.btn{font-family:var(--fd);font-weight:700;font-size:15px;border:1.5px solid var(--ink);background:var(--blue);color:var(--onb);padding:10px 16px;cursor:pointer;box-shadow:3px 3px 0 var(--pink);
+  transition:transform .08s,box-shadow .08s;border-radius:2px;line-height:1.1;white-space:nowrap}
+.btn:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--pink)}
+.btn:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 var(--pink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.pink{background:var(--pink);color:var(--onc);box-shadow:3px 3px 0 var(--blue)}
+.btn.big{font-size:19px;padding:14px 26px;align-self:flex-start}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+li{display:flex;align-items:center;gap:12px;border:1.5px solid var(--ink);padding:10px 12px;background:var(--paper)}
+li .who{flex:1;min-width:0}
+li .who b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .who span{font-family:var(--fm);font-size:12px;color:var(--ink2)}
+.empty{border:1.5px dashed rgba(var(--inkrgb),.4);padding:14px;color:var(--ink2);display:flex;gap:10px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--green);flex:none;animation:p 1.4s ease-in-out infinite}
+@keyframes p{50%{opacity:.25}}
+.row{display:flex;gap:10px}
+.row input{font-family:var(--fm);font-size:15px}
+.err{color:var(--err);font-weight:600;min-height:1.3em;margin-top:18px}
+.foot{margin-top:28px;font-size:13px;color:var(--ink2)}
+.code{font-family:var(--fm);font-weight:500;font-size:20px;letter-spacing:.01em}
+.link{background:none;border:0;padding:0;color:var(--ink2);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;align-self:flex-start}
+.row .btn{flex:none}
+</style>
+
+</head>
+<body>
+<main>
+  <h1><span class="riso" data-t="PAY UP!">PAY UP!</span></h1>
+  <p class="lede">The property-trading game. Host a table in your browser, send friends the code, play.</p>
+
+  <label class="name">Your name
+    <input id="name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="What should the table call you?">
+  </label>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Host a table</h2>
+      <p class="muted">Your browser runs the game. Keep the tab open while you play. Friends join with this code:</p>
+      <p class="code" id="mycode"></p>
+      <button class="btn big" id="host">Host</button>
+      <button class="link" id="newcode" type="button">Use a new code</button>
+    </section>
+
+    <section class="card join">
+      <h2>Join a table</h2>
+      <p class="muted">Type the code a friend sent you.</p>
+      <form class="row" id="online">
+        <input id="code" placeholder="7-tiger-harbour" autocomplete="off" spellcheck="false" aria-label="Online code">
+        <button class="btn pink" type="submit">Join</button>
+      </form>
+    </section>
+  </div>
+
+  <p class="err" id="err" role="alert"></p>
+  <p class="foot">Games are peer-to-peer: moves go straight between your browsers. Tables are saved in the host’s browser.
+    Want LAN play without internet? There’s a <a href="https://github.com/visprasadh/payup/tree/main/desktop" style="color:inherit">desktop app</a>.</p>
+</main>
+<script src="online.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
+try { let t = store.get('payup-theme'); if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = t; } catch (e) { }
+
+const err = t => { $('err').textContent = t || ''; };
+let code = store.get('payup-code');
+if (!code || !PayUpOnline.valid(code)) { code = PayUpOnline.makeCode(); store.set('payup-code', code); }
+$('mycode').textContent = code;
+$('name').value = store.get('payup-name') || '';
+const join = new URLSearchParams(location.search).get('join');
+if (join) $('code').value = join;
+($('name').value ? (join ? $('code') : $('host')) : $('name')).focus();
+
+function named() {
+  const n = $('name').value.trim();
+  if (!n) { err('Pick a name first.'); $('name').focus(); return false; }
+  store.set('payup-name', n.slice(0, 40));
+  return true;
+}
+$('host').onclick = () => { if (named()) location.href = 'table.html?host=' + encodeURIComponent(code); };
+$('newcode').onclick = () => { code = PayUpOnline.makeCode(); store.set('payup-code', code); $('mycode').textContent = code; };
+$('online').onsubmit = e => {
+  e.preventDefault();
+  const c = $('code').value;
+  if (!PayUpOnline.valid(c)) { err('Codes look like 7-tiger-harbour: a number and two words.'); $('code').focus(); return; }
+  if (!named()) return;
+  if (PayUpOnline.normalize(c) === code) { err('That’s your own code. Press Host instead.'); return; }
+  location.href = 'table.html?online=' + encodeURIComponent(PayUpOnline.normalize(c));
+};
+</script>
+</body>
+</html>

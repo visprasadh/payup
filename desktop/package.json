@@ -11,7 +11,8 @@
     "start": "electron .",
     "serve": "node server.js",
     "predist": "npm run build:rtc",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "build:web": "npm run build:rtc && node scripts/build-web.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

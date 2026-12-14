@@ -1,6 +1,7 @@
 // Stands in for Zoink's runtime: the same zoink.me/people/get/add/update/subscribe
 // calls the game already makes, carried to the host over a WebSocket on the LAN,
-// or over WebRTC when the page was opened with ?online=<code>.
+// over WebRTC when the page was opened with ?online=<code>, or — on the web, with
+// ?host=<code> — kept right here in the host's tab and served to friends over WebRTC.
 (function () {
   'use strict';
   const q = new URLSearchParams(location.search);
@@ -45,7 +46,12 @@
       let ice = []; try { ice = JSON.parse(q.get('ice') || '[]'); } catch (e) { }
       room = window.PayUpOnline.openRoom(online, ice);
       roleA = room.makeAction('role'); wireA = room.makeAction('wire');
-      roleA.onMessage((m, ctx) => { if (m === 'host') { hostPeer = ctx.peerId; openCur(); } });
+      roleA.onMessage((m, ctx) => {
+        if (m !== 'host') return;
+        // A new host peer (the host reloaded or reopened): start over so we say hello to it.
+        if (hostPeer && hostPeer !== ctx.peerId) { hostPeer = ctx.peerId; dropCur(); return; }
+        hostPeer = ctx.peerId; openCur();
+      });
       wireA.onMessage((d, ctx) => { if (ctx.peerId === hostPeer && cur && cur.readyState === 1 && cur.onmessage) cur.onmessage({ data: d }); });
       room.onPeerJoin(({ peerId }) => roleA.send('who', { target: peerId }).catch(() => { }));
       room.onPeerLeave(({ peerId }) => { if (peerId === hostPeer) { hostPeer = null; dropCur(); } });
@@ -57,27 +63,68 @@
     return s;
   }
 
+  // ---- Web host: this tab is the table ----
+  const hostCode = q.get('host');
+  const STORE = 'payup-web-tables';
+  function localSocket() {
+    const s = { readyState: 0, send(d) { setTimeout(() => keeper.message('self', d), 0); }, close() { } };
+    let db = { rows: [] };
+    try { db = JSON.parse(store.get(STORE) || '{"rows":[]}'); } catch (e) { }
+    let t = null;
+    const save = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        // Browser storage is small: drop the oldest tables if it fills up.
+        for (;;) {
+          try { localStorage.setItem(STORE, JSON.stringify(db)); return; }
+          catch (e) { if (db.rows.length <= 1) return; db.rows.length = Math.floor(db.rows.length * 0.8); }
+        }
+      }, 200);
+    };
+    addEventListener('pagehide', () => { clearTimeout(t); try { localStorage.setItem(STORE, JSON.stringify(db)); } catch (e) { } });
+    const keeper = window.PayUpTable.createTable({ db, save, hostName: name + '’s table', maxStored: 100 });
+    keeper.connect('self', text => setTimeout(() => { if (s.onmessage) s.onmessage({ data: text }); }, 0));
+
+    let ice = []; try { ice = JSON.parse(q.get('ice') || '[]'); } catch (e) { }
+    const r = window.PayUpOnline.openRoom(hostCode, ice);
+    const role = r.makeAction('role'), wire = r.makeAction('wire'), linked = new Set();
+    role.onMessage((m, ctx) => { if (m === 'who') role.send('host', { target: ctx.peerId }).catch(() => { }); });
+    wire.onMessage((d, ctx) => {
+      if (typeof d !== 'string' || d.length > 2e6) return;
+      if (!linked.has(ctx.peerId)) { linked.add(ctx.peerId); keeper.connect(ctx.peerId, text => wire.send(text, { target: ctx.peerId }).catch(() => { })); }
+      keeper.message(ctx.peerId, d);
+    });
+    r.onPeerJoin(({ peerId }) => role.send('host', { target: peerId }).catch(() => { }));
+    r.onPeerLeave(({ peerId }) => { linked.delete(peerId); keeper.disconnect(peerId); });
+    setTimeout(() => { s.readyState = 1; if (s.onopen) s.onopen(); }, 0);
+    return s;
+  }
+
   // ---- The host shows its online code in a corner, ready to copy ----
-  function codeChip(code) {
+  function codeChip(code, link) {
     const show = () => {
       const d = document.createElement('div');
       d.id = 'payup-code';
       d.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:300;display:flex;align-items:center;gap:10px;background:var(--card,#f5efe2);color:var(--ink,#2b2a33);border:1.5px solid var(--ink,#2b2a33);box-shadow:3px 3px 0 var(--pink,#d4418a);padding:7px 8px 7px 12px;font:600 13px/1.1 var(--fd,system-ui),sans-serif';
       d.innerHTML = '<span style="opacity:.65">Online code</span><b style="font-family:var(--fm,monospace);font-size:14px"></b>'
         + '<button style="font:700 12px var(--fd,system-ui),sans-serif;border:1.5px solid currentColor;background:var(--blue,#1d629f);color:var(--onb,#fff);padding:4px 8px;cursor:pointer">Copy</button>'
+ + (link ? '<button data-link style="font:700 12px var(--fd,system-ui),sans-serif;border:1.5px solid currentColor;background:transparent;color:inherit;padding:4px 8px;cursor:pointer">Copy link</button>' : '')
         + '<button aria-label="Hide" style="border:0;background:none;color:inherit;font-size:16px;cursor:pointer;opacity:.6">×</button>';
       d.querySelector('b').textContent = code;
-      const [copy, hide] = d.querySelectorAll('button');
-      copy.onclick = () => navigator.clipboard.writeText(code).then(() => { copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy', 1500); });
+      const btns = d.querySelectorAll('button'), copy = btns[0], hide = btns[btns.length - 1];
+      const copier = (b, text, label) => () => navigator.clipboard.writeText(text).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = label, 1500); });
+      copy.onclick = copier(copy, code, 'Copy');
+      if (link) { const l = d.querySelector('[data-link]'); l.onclick = copier(l, link, 'Copy link'); }
       hide.onclick = () => d.remove();
       document.body.appendChild(d);
     };
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
   }
   if (q.get('code')) codeChip(q.get('code'));
+  if (hostCode) codeChip(hostCode, new URL('./?join=' + encodeURIComponent(hostCode), location.href).href);
 
   function connect() {
-    ws = online ? rtcSocket() : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+    ws = hostCode ? localSocket() : online ? rtcSocket() : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
     ws.onopen = () => { backoff = 500; ws.send(JSON.stringify({ t: 'hello', id, name })); };
     ws.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -127,5 +174,12 @@
     },
   };
 
-  connect();
+  // One tab per browser may host: a second would fight the first for the code.
+  if (hostCode && navigator.locks) {
+    navigator.locks.request('payup-host', { ifAvailable: true }, lock => {
+      if (!lock) { status('Your table is already open in another tab. Close this one.'); return; }
+      connect();
+      return new Promise(() => { });   // hold the lock while this tab is open
+    });
+  } else connect();
 })();
