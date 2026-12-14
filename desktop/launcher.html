@@ -62,12 +62,18 @@ li .who span{font-family:var(--fm);font-size:12px;color:var(--ink2)}
   <div class="grid">
     <section class="card">
       <h2>Host a table</h2>
-      <p class="muted">Your computer runs the game. Friends on your Wi-Fi will see it under “Join” and can sit down.</p>
+      <p class="muted">Your computer runs the game. Friends on your Wi-Fi see it under “Join”. Friends anywhere else join with the online code you’ll get, shown in the corner of the table.</p>
       <button class="btn big" id="host">Host</button>
     </section>
 
     <section class="card join">
       <h2>Join a table</h2>
+      <p class="muted">Got a code from a friend?</p>
+      <form class="row" id="online">
+        <input id="code" placeholder="7-tiger-harbour" autocomplete="off" spellcheck="false" aria-label="Online code">
+        <button class="btn" type="submit">Join online</button>
+      </form>
+      <p class="muted" style="margin-top:6px">Or pick a table on your network:</p>
       <ul id="hosts"></ul>
       <p class="muted" style="margin-top:4px">Not showing up? Type the host’s address:</p>
       <form class="row" id="manual">
@@ -78,7 +84,7 @@ li .who span{font-family:var(--fm);font-size:12px;color:var(--ink2)}
   </div>
 
   <p class="err" id="err" role="alert"></p>
-  <p class="foot">Friends without the app can play in a browser too: the host’s address appears in the window title once the table is open.</p>
+  <p class="foot">On the same network, friends without the app can play in a browser too: the host’s LAN address appears in the window title once the table is open.</p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -102,6 +108,7 @@ async function go(fn) {
 
 $('host').onclick = () => go(() => payup.host());
 $('manual').onsubmit = e => { e.preventDefault(); const a = $('addr').value.trim(); if (!a) { err('Type an address like 192.168.1.20'); return; } go(() => payup.join(a)); };
+$('online').onsubmit = e => { e.preventDefault(); const c = $('code').value.trim(); if (!c) { err('Type the code your friend sent, like 7-tiger-harbour'); return; } go(() => payup.joinOnline(c)); };
 $('hosts').onclick = e => { const b = e.target.closest('[data-addr]'); if (b) go(() => payup.join(b.dataset.addr)); };
 
 function showHosts(list) {

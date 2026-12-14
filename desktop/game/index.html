@@ -223,6 +223,8 @@ body{transition:background-color .25s,color .25s}
 </head>
 <body>
 <div id="app"></div><div id="modal"></div>
+<script src="vendor/rtc.js"></script>
+<script src="online.js"></script>
 <script src="lan.js"></script>
 <script>
 /* ==== ENGINE ==== */
@@ -505,7 +507,7 @@ function setupV(){const st=S.setup;const ppl=S.people.filter(p=>!p.bot&&(!S.me||
   <div class="label">Seats</div><div>
   <div class="seat">${tokSVG(0,28)}<div class="who">${esc(S.me?S.me.name:'You')} <span class="chip">you</span></div></div>
   ${[0,1,2].map(n=>`<div class="seat">${tokSVG(n+1,28)}<div class="who">Seat ${n+2}</div><select id="seat-${n}" data-seat="${n}">
-    ${opt('none','— empty —',st.seats[n])}${opt('open','Open seat (anyone on the network)',st.seats[n])}${ppl.map(p=>opt('inv:'+p.id,'Invite '+p.name,st.seats[n])).join('')}
+    ${opt('none','— empty —',st.seats[n])}${opt('open','Open seat (anyone who joins)',st.seats[n])}${ppl.map(p=>opt('inv:'+p.id,'Invite '+p.name,st.seats[n])).join('')}
     ${opt('easy','Bot · easy-going',st.seats[n])}${opt('hard','Bot · sharp',st.seats[n])}</select></div>`).join('')}</div>
   <p class="s" style="color:var(--ink2);font-size:14px;margin:14px 0 0">Invited players get a notification. The game starts once every human seat is filled. You can also fill empty seats with bots from the table.</p>
   <div style="display:flex;gap:12px;margin-top:20px"><button class="btn big pink" id="btn-create" data-act="create">Open the table</button><button class="btn ghost" data-act="home">Cancel</button></div></div></div>`;}

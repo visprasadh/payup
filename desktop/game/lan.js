@@ -1,5 +1,6 @@
 // Stands in for Zoink's runtime: the same zoink.me/people/get/add/update/subscribe
-// calls the game already makes, carried to the LAN host over a WebSocket.
+// calls the game already makes, carried to the host over a WebSocket on the LAN,
+// or over WebRTC when the page was opened with ?online=<code>.
 (function () {
   'use strict';
   const q = new URLSearchParams(location.search);
@@ -34,8 +35,49 @@
   function setPeople(list) { PEOPLE.length = 0; for (const p of list) PEOPLE.push(p); }
   function setRows(rows) { ROWS = rows; for (const f of subs) { try { f({ rows: JSON.parse(JSON.stringify(rows)) }); } catch (e) { console.error(e); } } }
 
+  // ---- Online: a WebSocket look-alike over the code's WebRTC room ----
+  const online = q.get('online');
+  let room = null, roleA = null, wireA = null, hostPeer = null, cur = null;
+  function openCur() { if (cur && cur.readyState === 0 && hostPeer) { cur.readyState = 1; if (cur.onopen) cur.onopen(); } }
+  function dropCur() { if (cur && cur.readyState === 1) { cur.readyState = 3; if (cur.onclose) cur.onclose(); } }
+  function rtcSocket() {
+    if (!room) {
+      let ice = []; try { ice = JSON.parse(q.get('ice') || '[]'); } catch (e) { }
+      room = window.PayUpOnline.openRoom(online, ice);
+      roleA = room.makeAction('role'); wireA = room.makeAction('wire');
+      roleA.onMessage((m, ctx) => { if (m === 'host') { hostPeer = ctx.peerId; openCur(); } });
+      wireA.onMessage((d, ctx) => { if (ctx.peerId === hostPeer && cur && cur.readyState === 1 && cur.onmessage) cur.onmessage({ data: d }); });
+      room.onPeerJoin(({ peerId }) => roleA.send('who', { target: peerId }).catch(() => { }));
+      room.onPeerLeave(({ peerId }) => { if (peerId === hostPeer) { hostPeer = null; dropCur(); } });
+      status('Finding the table “' + online + '”…');
+      setTimeout(() => { if (!everConnected) status('Still looking for “' + online + '”. Check the code with the host, and that their table is open.'); }, 25000);
+    }
+    const s = { readyState: 0, send(d) { if (s.readyState === 1 && hostPeer) wireA.send(d, { target: hostPeer }).catch(() => { }); }, close() { } };
+    cur = s; setTimeout(openCur, 0);
+    return s;
+  }
+
+  // ---- The host shows its online code in a corner, ready to copy ----
+  function codeChip(code) {
+    const show = () => {
+      const d = document.createElement('div');
+      d.id = 'payup-code';
+      d.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:300;display:flex;align-items:center;gap:10px;background:var(--card,#f5efe2);color:var(--ink,#2b2a33);border:1.5px solid var(--ink,#2b2a33);box-shadow:3px 3px 0 var(--pink,#d4418a);padding:7px 8px 7px 12px;font:600 13px/1.1 var(--fd,system-ui),sans-serif';
+      d.innerHTML = '<span style="opacity:.65">Online code</span><b style="font-family:var(--fm,monospace);font-size:14px"></b>'
+        + '<button style="font:700 12px var(--fd,system-ui),sans-serif;border:1.5px solid currentColor;background:var(--blue,#1d629f);color:var(--onb,#fff);padding:4px 8px;cursor:pointer">Copy</button>'
+        + '<button aria-label="Hide" style="border:0;background:none;color:inherit;font-size:16px;cursor:pointer;opacity:.6">×</button>';
+      d.querySelector('b').textContent = code;
+      const [copy, hide] = d.querySelectorAll('button');
+      copy.onclick = () => navigator.clipboard.writeText(code).then(() => { copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy', 1500); });
+      hide.onclick = () => d.remove();
+      document.body.appendChild(d);
+    };
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+  }
+  if (q.get('code')) codeChip(q.get('code'));
+
   function connect() {
-    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+    ws = online ? rtcSocket() : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
     ws.onopen = () => { backoff = 500; ws.send(JSON.stringify({ t: 'hello', id, name })); };
     ws.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -57,7 +99,8 @@
     ws.onclose = () => {
       for (const p of pending.values()) p.reject(Object.assign(new Error('Lost the host. Reconnecting…'), { code: 'offline' }));
       pending.clear();
-      status(everConnected ? 'Lost the host — reconnecting…' : 'Looking for the host…');
+      if (online) status('The host left — waiting for them to come back…');
+      else status(everConnected ? 'Lost the host — reconnecting…' : 'Looking for the host…');
       setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 5000);
     };
   }

@@ -6,16 +6,21 @@
   "main": "main.js",
   "private": true,
   "scripts": {
+    "build:rtc": "esbuild src/rtc-entry.js --bundle --format=iife --global-name=PayUpRTC --minify --target=chrome120 --outfile=game/vendor/rtc.js",
+    "prestart": "npm run build:rtc",
     "start": "electron .",
     "serve": "node server.js",
+    "predist": "npm run build:rtc",
     "dist": "electron-builder"
   },
   "dependencies": {
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@trystero-p2p/nostr": "^0.27.0",
     "electron": "^45.0.0",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.0.0",
+    "esbuild": "^0.28.2"
   },
   "build": {
     "appId": "dev.payup.lan",
@@ -25,6 +30,7 @@
       "preload.js",
       "server.js",
       "launcher.html",
+      "bridge.html",
       "game/**",
       "node_modules/**"
     ],

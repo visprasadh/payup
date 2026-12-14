@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src ws: wss:">
+<title>Pay Up! online bridge</title>
+</head>
+<body>
+<script src="game/vendor/rtc.js"></script>
+<script src="game/online.js"></script>
+<script>
+// Runs hidden on the host. Each friend who joins the code's room gets their own
+// connection to the local table server, as if they were on the LAN.
+'use strict';
+const q = new URLSearchParams(location.search);
+const port = +q.get('port'), code = q.get('code');
+let ice = []; try { ice = JSON.parse(q.get('ice') || '[]'); } catch (e) { }
+const log = (...a) => console.log('[bridge]', ...a);
+
+const room = PayUpOnline.openRoom(code, ice);
+const role = room.makeAction('role');
+const wire = room.makeAction('wire');
+const links = new Map();   // peerId → { ws, queue }
+
+function link(peerId) {
+  let l = links.get(peerId);
+  if (l) return l;
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+  l = { ws, queue: [] };
+  links.set(peerId, l);
+  ws.onopen = () => { while (l.queue.length) ws.send(l.queue.shift()); };
+  ws.onmessage = ev => wire.send(ev.data, { target: peerId }).catch(() => { });
+  ws.onclose = () => { if (links.get(peerId) === l) links.delete(peerId); };
+  return l;
+}
+
+role.onMessage((m, ctx) => { if (m === 'who') role.send('host', { target: ctx.peerId }).catch(() => { }); });
+wire.onMessage((data, ctx) => {
+  if (typeof data !== 'string' || data.length > 2e6) return;
+  const l = link(ctx.peerId);
+  if (l.ws.readyState === 1) l.ws.send(data); else l.queue.push(data);
+});
+room.onPeerJoin(({ peerId }) => { log('peer joined', peerId); role.send('host', { target: peerId }).catch(() => { }); });
+room.onPeerLeave(({ peerId }) => {
+  log('peer left', peerId);
+  const l = links.get(peerId); if (l) { links.delete(peerId); l.ws.close(); }
+});
+room.onError(e => log('room error', e && e.message));
+window.payupBridgeLeave = () => room.leave();
+log('open as', code);
+</script>
+</body>
+</html>

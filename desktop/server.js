@@ -10,7 +10,7 @@ const dgram = require('dgram');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
-const PORT = 47820;          // game: HTTP + WebSocket
+const PORT = +process.env.PAYUP_PORT || 47820;  // game: HTTP + WebSocket
 const BEACON_PORT = 47821;   // discovery: UDP broadcast
 const GAME_DIR = path.join(__dirname, 'game');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
@@ -62,6 +62,7 @@ function startServer({ dataFile, hostName = os.hostname().replace(/\.local$/, ''
 
   // ---- WebSocket: the game's database calls, and live pushes ----
   const wss = new WebSocketServer({ server, maxPayload: 2 * 1024 * 1024 });
+  wss.on('error', () => {});  // listen errors are reported by server.listen below
   const broadcast = msg => { const s = JSON.stringify(msg); for (const c of wss.clients) if (c.readyState === 1 && c.me) c.send(s); };
   const pushRows = () => broadcast({ t: 'rows', rows: listRows() });
   const pushPeople = () => broadcast({ t: 'people', people: listPeople() });
@@ -125,7 +126,9 @@ function startServer({ dataFile, hostName = os.hostname().replace(/\.local$/, ''
   const beacon = dgram.createSocket({ type: 'udp4', reuseAddr: true });
   let beaconTimer = null;
   beacon.on('error', e => log('Discovery beacon unavailable: ' + e.message));
-  beacon.bind(() => {
+  let closed = false;
+  const startBeacon = () => beacon.bind(() => {
+    if (closed) return;
     try { beacon.setBroadcast(true); } catch { return; }
     const shout = () => {
       const msg = Buffer.from(JSON.stringify({ app: 'payup', v: 1, name: hostName, port, players: listPeople().filter(p => p.online).length }));
@@ -136,14 +139,15 @@ function startServer({ dataFile, hostName = os.hostname().replace(/\.local$/, ''
   });
 
   return new Promise((resolve, reject) => {
-    server.once('error', reject);
+    server.once('error', e => { closed = true; clearInterval(heartbeat); try { beacon.close(); } catch { } reject(e); });
     server.listen(port, '0.0.0.0', () => {
+      startBeacon();
       const urls = lanAddresses().map(a => `http://${a.address}:${port}`);
       log(`Pay Up! table open on port ${port}` + (urls.length ? `\n  Friends can join at: ${urls.join('  ')}` : ''));
       resolve({
         port, urls, hostName,
         close() {
-          clearInterval(heartbeat); clearInterval(beaconTimer);
+          closed = true; clearInterval(heartbeat); clearInterval(beaconTimer);
           try { beacon.close(); } catch { }
           for (const c of wss.clients) c.terminate();
           wss.close(); server.close();
