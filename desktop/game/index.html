@@ -180,6 +180,7 @@ input[type=number]{font-family:var(--fm);width:110px}
 .tr .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .tr b{font-weight:700}
 .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.hdr{gap:10px}.hdr .link{white-space:nowrap}.hdr .label{text-align:right}
 /* modal */
 .overlay{position:fixed;inset:0;background:var(--veil);backdrop-filter:blur(2px);z-index:150;display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .15s}
 @keyframes fade{from{opacity:0}}
@@ -308,11 +309,11 @@ const BUYABLE=SP.map((sp,i)=>sp.t==='prop'||sp.t==='tram'?i:-1).filter(i=>i>=0);
 const MODES={classic:{n:'Classic',max:0,deal:0,d:'Play until one tycoon is left standing.'},
   quick:{n:'Quick',max:15,deal:2,d:'2 deeds dealt each. Richest after 15 rounds wins.'},
   blitz:{n:'Blitz',max:8,deal:3,d:'3 deeds dealt each. Richest after 8 rounds wins.'}};
-const money=n=>(n<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString('en-US');
+const money=n=>(n<0?'-':'')+TH.cur+Math.abs(Math.round(n)).toLocaleString('en-US');
 const nm=(s,i)=>s.seats[i].name;
 const d6=()=>1+Math.floor(Math.random()*6);
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function log(s,t,c){s.log.unshift({t,c:c??-1});if(s.log.length>80)s.log.length=80;}
+function log(s,t,c){s.log.unshift({t:tt(t),c:c??-1});if(s.log.length>80)s.log.length=80;}
 function gain(s,i,a){s.seats[i].cash+=a;}
 
 const JC=8;
@@ -337,6 +338,79 @@ const CARDS=[
  {h:'Rooftop party',b:'You’re hosting. Pay $50 into Lost & Found.',fx:(s,i)=>charge(s,i,50,'pot','a rooftop party')},
 ];
 function collectEach(s,i,a){let t=0;s.seats.forEach((q,k)=>{if(k!==i&&!q.out){const x=Math.min(a,Math.max(0,q.cash));q.cash-=x;t+=x;}});s.seats[i].cash+=t;}
+/* ==== CITIES: same board and rules, local names ==== */
+// Each city renames the 32 spaces (in board order), the 8 neighbourhoods and the 18 news cards
+// (same order and effect as CARDS), and swaps the words used for the special spaces.
+const CITIES={
+ default:{n:'Default',d:'The original city: mills, harbour, theatres and towers.',cur:'$'},
+ geelong:{n:'Geelong',d:'Victoria, Australia. From Norlane and Corio to the waterfront and the Surf Coast.',cur:'$',
+  w:{jail:'the Old Gaol',Jail:'The Old Gaol',card:'Bay Bulletin',tax:'Council Rates',pass:'Mayor’s pass',passes:'Mayor’s passes'},
+  sp:['Payday','Norlane',0,'Corio','Bell Park','Belmont Tram','Hamlyn Heights','Herne Hill',
+   'The Old Gaol','Grovedale','Belmont','Highton','Newtown','Chilwell Tram','Manifold Heights','Pakington Street',
+   0,'Ryrie Street','Moorabool Street','Little Malop Street',0,'Leopold','Drysdale','Portarlington',
+   0,'Steampacket Quay','Cunningham Pier','Eastern Park Tram','Eastern Beach','Barwon Heads',0,'Torquay'],
+  g:{A:'The North',B:'Westside',C:'South Geelong',D:'Inner West',E:'The CBD',F:'The Bellarine',G:'Waterfront',H:'Surf Coast'},
+  cards:[['Footy tipping glory','You topped the office tipping comp. Collect $150.'],
+   ['Op-shop find','That jacket from Pakington Street sells online. Collect $50.'],
+   ['Southerly buster','A storm off the bay flattens your shed. Pay $100 into Lost & Found.'],
+   ['Sausage sizzle','Every player chips in $20 for the snags. Collect it.'],
+   ['Last tram home','Ride to the nearest tram line. If it’s owned, pay double fare.'],
+   ['Knock-off time','Advance to Payday and collect $200.'],
+   ['Wrong exit at the roundabout','Head back 3 spaces.'],
+   ['Speeding on the Ring Road','Go directly to the Old Gaol. Do not pass Payday.'],
+   ['A mate on the council','A Mayor’s pass gets you out of the Old Gaol free. Keep it until you need it.'],
+   ['Building inspection','Pay $25 per house and $100 per tower you own.'],
+   ['Big night in the city','Advance to Ryrie Street. Collect $200 if you pass Payday.'],
+   ['Tax return','The refund finally lands. Collect $100.'],
+   ['Flat tyre on the rail trail','Bike repairs cost $50. Into Lost & Found it goes.'],
+   ['Open house in Torquay','Advance to Torquay.'],
+   ['Treasure on Eastern Beach','You find $20 in the sand.'],
+   ['Library fines','Overdue since spring. Pay $15.'],
+   ['Happy birthday!','Every player sends you $10.'],
+   ['Barbie at yours','You’re hosting the barbecue. Pay $50 into Lost & Found.']]},
+ pondicherry:{n:'Pondicherry',d:'Puducherry, India. From the Tamil Quarter and the bazaar to White Town and the Promenade.',cur:'₹',auto:true,
+  w:{jail:'the Lock-up',Jail:'The Lock-up',card:'Town Crier',tax:'Municipal Tax',pass:'Commune pass',passes:'Commune passes',transit:'Transit stop',line:'stop',lines:'stops'},
+  sp:['Payday','Ariyankuppam',0,'Mudaliarpet','Lawspet','Puducherry Station','Muthialpet','Reddiarpalayam',
+   'The Lock-up','Goubert Market','Grand Bazaar','Nehru Street','Mission Street','New Bus Stand','Vysial Street','MG Road',
+   0,'Bharathi Park','Botanical Garden','Ousteri Lake',0,'Auroville','Serenity Beach','Paradise Beach',
+   0,'Rue Suffren','Rue Romain Rolland','Auto Stand','Rue Dumas','Rock Beach',0,'Goubert Avenue'],
+  g:{A:'Across the River',B:'Town Edge',C:'The Bazaar',D:'Tamil Quarter',E:'Green Pondy',F:'Auroville Road',G:'White Town',H:'The Promenade'},
+  cards:[['Your café goes viral','Tourists queue down Rue Suffren for your filter coffee. Collect ₹150.'],
+   ['Electricity refund','The board billed you twice. Collect ₹50.'],
+   ['Monsoon leak','The roof gives way in the rains. Pay ₹100 into Lost & Found.'],
+   ['Pongal feast','Every player chips in ₹20 for sweet pongal. Collect it.'],
+   ['Auto strike','Get to the nearest transit stop. If it’s owned, pay double fare.'],
+   ['Salary credited','Advance to Payday and collect ₹200.'],
+   ['Wrong turn on the Boulevard','Head back 3 spaces.'],
+   ['No helmet!','Go directly to the Lock-up. Do not pass Payday.'],
+   ['A friend at the Commune','A Commune pass gets you out of the Lock-up free. Keep it until you need it.'],
+   ['Building inspection','Pay ₹25 per house and ₹100 per tower you own.'],
+   ['Evening in Bharathi Park','Advance to Bharathi Park. Collect ₹200 if you pass Payday.'],
+   ['Tax rebate','The tax office admits a mistake. Collect ₹100.'],
+   ['Scooter puncture','Repairs cost ₹50. Into Lost & Found it goes.'],
+   ['Sunrise on the Promenade','Advance to Goubert Avenue.'],
+   ['Kurta-pocket treasure','You find ₹20 in last Diwali’s kurta.'],
+   ['Library fines','Overdue at the Romain Rolland Library. Pay ₹15.'],
+   ['Happy birthday!','Every player sends you ₹10.'],
+   ['Wedding season','Your cousin is getting married. Pay ₹50 into Lost & Found.']]}};
+const BASE={sp:SP.map(x=>x.n),g:Object.fromEntries(Object.entries(GROUPS).map(([k,v])=>[k,v.n])),cards:CARDS.map(c=>[c.h,c.b])};
+let TH={id:'default',...CITIES.default};
+const cityOf=id=>CITIES[id]?id:'default';
+function useCity(id){id=cityOf(id);if(TH.id===id)return;const C=CITIES[id];TH={id,...C};
+  SP.forEach((sp,i)=>{sp.n=(C.sp&&C.sp[i])||BASE.sp[i];});
+  for(const k in GROUPS)GROUPS[k].n=(C.g&&C.g[k])||BASE.g[k];
+  CARDS.forEach((c,i)=>{const t=(C.cards&&C.cards[i])||BASE.cards[i];c.h=t[0];c.b=t[1];});
+  if(typeof IC!=='undefined')IC.tram=C.auto?IC_AUTO:IC_TRAM;}
+// Swap the default city's words for the active city's, in any text about to be shown or logged.
+function tt(x){if(TH.id==='default'||typeof x!=='string')return x;const w=TH.w||{};
+  x=x.replace(/\$(?=\d)/g,TH.cur);
+  if(w.passes)x=x.replace(/City Hall passes/g,w.passes);if(w.pass)x=x.replace(/City Hall pass/g,w.pass);
+  if(w.tax)x=x.replace(/City Levy/g,w.tax);if(w.Jail)x=x.replace(/The Cooler/g,w.Jail);if(w.jail)x=x.replace(/the Cooler/g,w.jail);
+  if(w.card)x=x.replace(/Gazette/g,w.card);
+  if(w.transit)x=x.replace(/Tram line/g,w.transit).replace(/tram line/g,w.transit.toLowerCase());
+  if(w.line)x=x.replace(/(\d) line owned/g,'$1 '+w.line+' owned').replace(/(\d) lines( owned)?/g,(m,d,o)=>d+' '+w.lines+(o||''));
+  return x;}
+const moneyIn=(c,n)=>(n<0?'-':'')+(CITIES[cityOf(c)].cur)+Math.abs(Math.round(n)).toLocaleString('en-US');
 
 function rentOf(s,k){const sp=SP[k],o=s.own[k];if(!o||o.m)return 0;
   if(sp.t==='tram'){const n=TRAMS.filter(x=>s.own[x]&&s.own[x].o===o.o).length;return 25*2**(n-1);}
@@ -506,6 +580,7 @@ const IC={
  card:`<svg class="ico" viewBox="0 0 60 60"><g style="mix-blend-mode:multiply"><rect x="13" y="13" width="36" height="36" fill="${INK.yellow}"/></g><path d="M9 12h36v36H13a4 4 0 0 1-4-4z" fill="var(--sheet)" stroke="${INK.ink}" stroke-width="2.6" stroke-linejoin="round"/><path d="M45 20h6v24a4 4 0 0 1-4 4" fill="none" stroke="${INK.ink}" stroke-width="2.6"/><path d="M15 19h24" stroke="${INK.ink}" stroke-width="4"/><path d="M15 27h11M15 32h11M15 37h11M15 42h11" stroke="${INK.ink}" stroke-width="2"/><rect x="29" y="26" width="10" height="17" fill="${INK.pink}" style="mix-blend-mode:multiply"/></svg>`,
  tram:`<svg class="ico" viewBox="0 0 60 60"><path d="M22 8h16M30 8v7" stroke="${INK.ink}" stroke-width="2.6" stroke-linecap="round"/><g style="mix-blend-mode:multiply"><rect x="14" y="15" width="32" height="32" rx="7" fill="${INK.blue}"/><rect x="17" y="18" width="32" height="32" rx="7" fill="none" stroke="${INK.pink}" stroke-width="2.4"/></g><rect x="19" y="20" width="22" height="11" rx="2" fill="var(--sheet)" stroke="${INK.ink}" stroke-width="2"/><circle cx="21" cy="39" r="2.6" fill="${INK.yellow}" stroke="${INK.ink}" stroke-width="1.6"/><circle cx="39" cy="39" r="2.6" fill="${INK.yellow}" stroke="${INK.ink}" stroke-width="1.6"/><path d="M19 47l-3 6M41 47l3 6M12 53h36" stroke="${INK.ink}" stroke-width="2.6" stroke-linecap="round"/></svg>`,
  tax:`<svg class="ico" viewBox="0 0 60 60"><g style="mix-blend-mode:multiply"><path d="M17 9h30v42l-5-3-5 3-5-3-5 3-5-3-5 3z" fill="${INK.orange}"/></g><path d="M14 7h30v42l-5-3-5 3-5-3-5 3-5-3-5 3z" fill="none" stroke="${INK.ink}" stroke-width="2.6" stroke-linejoin="round"/><path d="M33 18c-2-2-9-2-9 2.5S34 24 34 29s-8 5-10 2M29 14v4M29 32v4" fill="none" stroke="${INK.ink}" stroke-width="2.6" stroke-linecap="round"/></svg>`};
+const IC_TRAM=IC.tram,IC_AUTO=`<svg class="ico" viewBox="0 0 60 60"><g style="mix-blend-mode:multiply"><path d="M10 42V26q0-12 13-12h17q8 0 10 10l3 18z" fill="${INK.yellow}"/><path d="M13 44V28q0-12 13-12h17q8 0 10 10l3 18z" fill="none" stroke="${INK.pink}" stroke-width="2.4"/></g><path d="M10 42V26q0-12 13-12h17q8 0 10 10l3 18zM10 23q2-9 13-9h17q8 0 10 9z" fill="none" stroke="${INK.ink}" stroke-width="2.6" stroke-linejoin="round"/><path d="M10 23q2-9 13-9h17q8 0 10 9z" fill="${INK.ink}"/><rect x="16" y="26" width="13" height="9" rx="1.5" fill="var(--sheet)" stroke="${INK.ink}" stroke-width="2"/><path d="M34 26h9l3 9h-12z" fill="var(--sheet)" stroke="${INK.ink}" stroke-width="2" stroke-linejoin="round"/><circle cx="19" cy="45" r="5" fill="var(--sheet)" stroke="${INK.ink}" stroke-width="2.6"/><circle cx="46" cy="45" r="5" fill="var(--sheet)" stroke="${INK.ink}" stroke-width="2.6"/><path d="M8 53h44" stroke="${INK.ink}" stroke-width="2.6" stroke-linecap="round"/></svg>`;
 const SKYLINE=`<svg class="skyline" viewBox="0 0 540 380" aria-hidden="true"><defs><pattern id="win" width="12" height="14" patternUnits="userSpaceOnUse"><rect x="3" y="3" width="5" height="6" fill="var(--win)"/></pattern>
 <pattern id="hp" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="2.3" fill="${INK.pink}"/></pattern><pattern id="hb" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.7" fill="${INK.blue}"/></pattern></defs>
 <g style="mix-blend-mode:multiply"><circle cx="392" cy="112" r="74" fill="${INK.yellow}"/><circle cx="404" cy="122" r="74" fill="url(#hp)"/>
@@ -524,7 +599,7 @@ function stateOf(r){if(!r||!r.State)return null;const key=r.id+':'+r.version;if(
 const curRow=()=>S.rows.find(r=>r.id===S.gameId);
 const mySeat=s=>!S.me||!s?-1:s.seats.findIndex(p=>p.id===S.me.id);
 const nameOf=id=>{const p=S.people.find(p=>p.id===id);return p?p.name:'Someone';};
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=tt(t);document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
 let AC;function tone(f,d,type='sine',v=.05,w=0){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+w;o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);}catch(e){}}
 const SFX={rattle:()=>{for(let i=0;i<6;i++)tone(180+Math.random()*260,.04,'triangle',.05,i*.06);},coin:()=>{tone(988,.09,'square',.03);tone(1319,.18,'square',.03,.08);},
   clink:(i,up)=>tone((up?1900:1500)+i*90+Math.random()*120,.06,'triangle',.035),
@@ -539,7 +614,7 @@ function cols(s){const done=s.over||s.status==='finished';const T=s.status==='pl
     Winner:done&&s.winner!=null&&s.seats[s.winner].id?[s.seats[s.winner].id]:[],
     Invited:s.status==='lobby'?s.seats.filter(p=>p.invite&&!p.id).map(p=>p.invite):[]};}
 async function mutate(fn,opt={}){const bot=!!opt.bot;if(!bot){if(S.busy)return;S.busy=true;}
-  try{for(let k=0;k<(bot?1:4);k++){const row=await zoink.get('Games',S.gameId);const s=JSON.parse(row.State);const r=fn(s);
+  try{for(let k=0;k<(bot?1:4);k++){const row=await zoink.get('Games',S.gameId);const s=JSON.parse(row.State);useCity(s.city);const r=fn(s);
       if(r===false)return false;if(typeof r==='string'){if(!bot)toast(r);return false;}
       try{await zoink.update('Games',row.id,{State:JSON.stringify(s),...cols(s)},row.version);return true;}catch(e){if(e.code!=='stale')throw e;}}
     if(!bot)toast('The table moved. Try that again.');}
@@ -549,7 +624,8 @@ async function mutate(fn,opt={}){const bot=!!opt.bot;if(!bot){if(S.busy)return;S
 /* ---------- views ---------- */
 function render(){closeStaleModal();const v=S.view;
   if(v==='game'){renderGame();return;}S.builtFor=null;
-  $app.innerHTML=({home:homeV,setup:setupV,lobby:lobbyV,fame:fameV,rules:rulesV}[v]||homeV)();}
+  useCity(v==='setup'&&S.setup?S.setup.city:v==='lobby'?(stateOf(curRow())||{}).city:'default');
+  $app.innerHTML=tt(({home:homeV,setup:setupV,lobby:lobbyV,fame:fameV,rules:rulesV}[v]||homeV)());}
 function topbar(){return `<div class="topbar"><button class="brand riso" data-t="PAY UP!" data-act="home">PAY UP!</button><div class="navs">${themeBtn()}
   <button class="btn sm ghost" data-act="go" data-v="rules">How to play</button><button class="btn sm ghost" data-act="go" data-v="fame">Hall of fame</button></div></div>`;}
 function seatToks(s){return `<span class="toks">${s.seats.map(p=>piece(p,16)).join('')}</span>`;}
@@ -559,7 +635,7 @@ function homeV(){const me=S.me&&S.me.id;const G=S.rows.map(r=>({r,s:stateOf(r)})
   const watch=G.filter(x=>x.s.status==='playing'&&!x.s.over&&!x.s.seats.some(p=>p.id===me)).slice(0,4);
   const done=G.filter(x=>x.s.over).slice(0,5);
   const li=(x,btn,extra='')=>{const s=x.s;const turn=s.status==='playing'&&s.seats[s.turn].id===me;const inv=s.status==='lobby'&&s.seats.some(p=>p.invite===me&&!p.id);
-    return `<li><div><div class="t">${esc(x.r.Game)} ${seatToks(s)}</div><div class="s">${MODES[s.mode].n}${s.status==='lobby'?' · waiting for players':` · round ${s.round}${s.max?' of '+s.max:''}`}
+    return `<li><div><div class="t">${esc(x.r.Game)} ${seatToks(s)}</div><div class="s">${s.city&&CITIES[s.city]?CITIES[s.city].n+' · ':''}${MODES[s.mode].n}${s.status==='lobby'?' · waiting for players':` · round ${s.round}${s.max?' of '+s.max:''}`}
     ${turn?'<span class="chip hot">your turn</span>':''}${inv?'<span class="chip pk">invited</span>':''}${s.trades&&s.trades.some(t=>s.seats[t.to].id===me)?'<span class="chip pk">trade offer</span>':''}${extra}</div></div>${btn}</li>`;};
   return `<div class="wrap">${topbar()}<section class="hero"><div><h1><span class="riso" data-t="Pay Up!">Pay Up!</span></h1>
   <p class="tag">A cut-throat little property game. <b>Buy the block, build it up</b>, and make your friends pay rent. Two to four players, real or robotic.</p>
@@ -568,11 +644,12 @@ function homeV(){const me=S.me&&S.me.id;const G=S.rows.map(r=>({r,s:stateOf(r)})
   <div class="cols"><div class="card"><div class="label">Your tables</div><ul class="list">${mine.length?mine.map(x=>li(x,`<button class="btn sm" data-act="open" data-id="${x.r.id}">Open</button>`)).join(''):'<li class="empty">No games on the go. Set one up!</li>'}</ul></div>
   <div class="card pinkshadow"><div class="label">Open seats</div><ul class="list">${open.length?open.map(x=>li(x,`<button class="btn sm pink" data-act="open" data-id="${x.r.id}">Join</button>`)).join(''):'<li class="empty">Nobody is waiting for players right now.</li>'}</ul>
   ${watch.length?`<div class="label" style="margin-top:14px">Watch a game</div><ul class="list">${watch.map(x=>li(x,`<button class="btn sm ghost" data-act="open" data-id="${x.r.id}">Watch</button>`)).join('')}</ul>`:''}</div></div>
-  ${done.length?`<div class="card" style="margin-top:26px"><div class="label">Recent results</div><ul class="list">${done.map(x=>{const s=x.s;return `<li><div><div class="t">${piece(s.seats[s.winner],16)} ${esc(nm(s,s.winner))} won ${esc(x.r.Game)}</div><div class="s">${MODES[s.mode].n} · ${s.round} rounds · net worth ${money(s.final[s.winner])}</div></div><button class="btn sm ghost" data-act="open" data-id="${x.r.id}">View</button></li>`;}).join('')}</ul></div>`:''}</div>`;}
+  ${done.length?`<div class="card" style="margin-top:26px"><div class="label">Recent results</div><ul class="list">${done.map(x=>{const s=x.s;return `<li><div><div class="t">${piece(s.seats[s.winner],16)} ${esc(nm(s,s.winner))} won ${esc(x.r.Game)}</div><div class="s">${s.city&&CITIES[s.city]?CITIES[s.city].n+' · ':''}${MODES[s.mode].n} · ${s.round} rounds · net worth ${moneyIn(s.city,s.final[s.winner])}</div></div><button class="btn sm ghost" data-act="open" data-id="${x.r.id}">View</button></li>`;}).join('')}</ul></div>`:''}</div>`;}
 function setupV(){const st=S.setup;const ppl=S.people.filter(p=>!p.bot&&(!S.me||p.id!==S.me.id));
   const opt=(v,l,cur)=>`<option value="${esc(v)}" ${cur===v?'selected':''}>${esc(l)}</option>`;
   return `<div class="wrap">${topbar()}<div class="card" style="max-width:720px;margin:0 auto"><h2 style="font-size:34px"><span class="riso" data-t="New table">New table</span></h2>
   <div class="label" style="margin-top:18px">Game length</div><div class="modes">${Object.entries(MODES).map(([k,m])=>`<button class="mode ${st.mode===k?'on':''}" data-act="mode" data-v="${k}" id="mode-${k}"><div class="mn">${m.n}</div><div class="md">${m.d}</div></button>`).join('')}</div>
+  <div class="label">City</div><div class="modes">${Object.entries(CITIES).map(([k,c])=>`<button class="mode ${cityOf(st.city)===k?'on':''}" data-act="city" data-v="${k}" id="city-${k}"><div class="mn">${c.n}</div><div class="md">${c.d}</div></button>`).join('')}</div>
   <div class="label">Seats</div><div>
   <div class="seat">${piece({tok:0,emo:myEmo()},28)}<div class="who">${esc(S.me?S.me.name:'You')} <span class="chip">you</span></div></div>
   <div class="label" style="margin-top:10px">Your piece</div>${emoPicker(myEmo(),[])}
@@ -583,7 +660,7 @@ function setupV(){const st=S.setup;const ppl=S.people.filter(p=>!p.bot&&(!S.me||
   <div style="display:flex;gap:12px;margin-top:20px"><button class="btn big pink" id="btn-create" data-act="create">Open the table</button><button class="btn ghost" data-act="home">Cancel</button></div></div></div>`;}
 function lobbyV(){const r=curRow(),s=stateOf(r);if(!s)return `<div class="wrap">${topbar()}<p class="empty">${S.loaded?'This table is gone.':'Loading…'}</p></div>`;
   const me=S.me&&S.me.id,host=s.host===me,seated=s.seats.some(p=>p.id===me),unfilled=s.seats.filter(p=>!p.id&&!p.bot).length;
-  return `<div class="wrap">${topbar()}<div class="card" style="max-width:640px;margin:0 auto"><div class="label">${MODES[s.mode].n} · ${esc(MODES[s.mode].d)}</div>
+  return `<div class="wrap">${topbar()}<div class="card" style="max-width:640px;margin:0 auto"><div class="label">${s.city&&CITIES[s.city]?CITIES[s.city].n+' · ':''}${MODES[s.mode].n} · ${esc(MODES[s.mode].d)}</div>
   <h2 style="font-size:34px;margin:6px 0 12px">${esc(r.Game)}</h2>${s.status==='cancelled'?'<p class="empty">This table was closed.</p>':''}
   ${s.seats.map((p,k)=>{let who,act='';
     if(p.id)who=`<b>${esc(p.name)}</b>${p.id===me?' <span class="chip">you</span>':''}${p.id===s.host?' <span class="chip">host</span>':''}`;
@@ -661,24 +738,24 @@ function panelHTML(s,me){const playing=!s.over;
     return `<div class="tr"><b>${esc(nm(s,t.from))}</b> offers <b>${esc(nm(s,t.to))}</b>: <b>${esc(tradeText(s,t.give))}</b> in exchange for <b>${esc(tradeText(s,t.get))}</b>.
     ${mineTo?`<div class="row"><button class="btn xs" data-act="t-accept" data-id="${t.id}" id="t-accept-${t.id}">Accept</button><button class="btn xs ghost" data-act="t-decline" data-id="${t.id}">Decline</button></div>`:''}
     ${mineFrom?`<div class="row"><button class="btn xs ghost" data-act="t-cancel" data-id="${t.id}">Withdraw offer</button></div>`:''}${!mineTo&&!mineFrom?'<div class="st" style="margin-top:4px;color:var(--ink2);font-size:12px">waiting for a reply…</div>':''}</div>`;}).join('');
-  return `<div class="card"><div class="hdr"><button class="link" data-act="home">← All tables</button><span class="label">${MODES[s.mode].n}${s.max?` · ${s.max} rounds`:''}</span></div>${players}
+  return `<div class="card"><div class="hdr"><button class="link" data-act="home">← All tables</button><span class="label">${s.city&&CITIES[s.city]?CITIES[s.city].n+' · ':''}${MODES[s.mode].n}${s.max?` · ${s.max} rounds`:''}</span></div>${players}
    ${canAct?`<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm" id="btn-trade" data-act="trade">Propose a trade</button><button class="btn sm ghost" data-act="resign">${S.confirm==='rs'?'Tap again to resign':'Resign'}</button><button class="btn sm ghost" data-act="sound">${S.sound?'Sound on':'Sound off'}</button></div>`:''}<div style="display:flex;justify-content:flex-end;margin-top:12px">${themeBtn()}</div></div>
    ${trades?`<div class="card pinkshadow"><div class="label">Trade offers</div>${trades}</div>`:''}
    <div class="card"><div class="label" style="margin-bottom:6px">Ticker</div><div class="logbox">${s.log.slice(0,40).map(l=>`<div style="--c:${l.c>=0&&s.seats[l.c]?TOK[s.seats[l.c].tok].c:'#9a96a6'}">${esc(l.t)}</div>`).join('')}</div></div>`;}
-function renderGame(){const r=curRow(),s=stateOf(r);
+function renderGame(){const r=curRow(),s=stateOf(r);useCity(s&&s.city);
   if(!s){$app.innerHTML=`<div class="wrap">${topbar()}<p class="empty">${S.loaded?'This table is gone.':'Loading…'}</p></div>`;S.builtFor=null;return;}
   if(s.status==='lobby'||s.status==='cancelled'){S.view='lobby';render();return;}
   if(S.builtFor!==S.gameId)buildGame();const me=mySeat(s);
-  SP.forEach((_,i)=>{const el=$('sp-'+i);el.innerHTML=tileHTML(s,i);el.classList.toggle('mort',!!(s.own[i]&&s.own[i].m));el.classList.toggle('hi',!s.over&&s.phase==='buy'&&s.offer===i);});
-  $('c-meta').textContent=`${MODES[s.mode].n} · round ${s.round}${s.max?' of '+s.max:''} · Lost & Found ${money(s.pot)}`;
+  SP.forEach((_,i)=>{const el=$('sp-'+i);el.innerHTML=tt(tileHTML(s,i));el.classList.toggle('mort',!!(s.own[i]&&s.own[i].m));el.classList.toggle('hi',!s.over&&s.phase==='buy'&&s.offer===i);});
+  $('c-meta').textContent=tt(`${TH.id!=='default'?TH.n+' · ':''}${MODES[s.mode].n} · round ${s.round}${s.max?' of '+s.max:''} · Lost & Found ${money(s.pot)}`);
   const newRoll=S.lastRoll!==null&&s.rollId!==S.lastRoll;
   if(newRoll){S.rolling=true;SFX.rattle();const d0=$('d0'),d1=$('d1');d0.classList.remove('tumble');d1.classList.remove('tumble');void d0.offsetWidth;d0.classList.add('tumble');d1.classList.add('tumble');
     let n=0;const spin=setInterval(()=>{setDie(d0,d6());setDie(d1,d6());if(++n>5){clearInterval(spin);setDie(d0,s.dice[0]);setDie(d1,s.dice[1]);S.rolling=false;moveTokens(s);if(s.card&&s.card.r===s.rollId)SFX.card();}},80);}
   else{setDie($('d0'),s.dice[0]);setDie($('d1'),s.dice[1]);}
   S.lastRoll=s.rollId;
-  $('c-prompt').innerHTML=promptHTML(s,me);
-  const showCard=s.card&&!s.over;$('c-card').innerHTML=showCard?`<div class="gz"><div class="mast">The Gazette <span>for ${esc(nm(s,s.card.seat))}</span></div><div class="hl">${esc(CARDS[s.card.id].h)}</div><div class="bd">${esc(CARDS[s.card.id].b)}</div></div>`:'';
-  $('panel').innerHTML=panelHTML(s,me);
+  $('c-prompt').innerHTML=tt(promptHTML(s,me));
+  const showCard=s.card&&!s.over;$('c-card').innerHTML=tt(showCard?`<div class="gz"><div class="mast">The Gazette <span>for ${esc(nm(s,s.card.seat))}</span></div><div class="hl">${esc(CARDS[s.card.id].h)}</div><div class="bd">${esc(CARDS[s.card.id].b)}</div></div>`:'');
+  $('panel').innerHTML=tt(panelHTML(s,me));
   moneyFx(s);
   if(!S.rolling)moveTokens(s);
   if(S.modal&&S.modal.type==='deed')openDeed(S.modal.k,true);
@@ -767,13 +844,13 @@ function openDeed(k,refresh){const s=stateOf(curRow());if(!s)return;const me=myS
       card:'Draw from the Gazette: windfalls, fines, block parties and detours.',tax:'Pay $100 into Lost & Found.'}[sp.t];
     const c={go:INK.yellow,jail:INK.aqua,free:INK.green,bust:INK.pink,card:INK.yellow,tax:INK.orange}[sp.t];
     body=`<div class="deed"><div class="top"><div class="bg" style="--c:${c}"></div><div class="bg2" style="--c:${c}"></div><div class="grp">Special space</div><div class="dn">${esc(sp.n)}</div></div><div class="body"><p style="margin:0;line-height:1.5;font-size:16px">${info}</p></div></div>`;}
-  $('modal').innerHTML=`<div class="overlay" data-act="close-bg"><div class="modal" role="dialog"><button class="x" data-act="close" aria-label="Close">×</button>${body}</div></div>`;}
+  $('modal').innerHTML=tt(`<div class="overlay" data-act="close-bg"><div class="modal" role="dialog"><button class="x" data-act="close" aria-label="Close">×</button>${body}</div></div>`);}
 function openTrade(to){const s=stateOf(curRow());const me=mySeat(s);if(me<0||s.over)return;const others=s.seats.map((p,k)=>k).filter(k=>k!==me&&!s.seats[k].out);if(!others.length)return;
   if(to==null||!others.includes(to))to=others[0];S.modal={type:'trade',to};
   const list=(who,side)=>{const ks=BUYABLE.filter(k=>s.own[k]&&s.own[k].o===who);if(!ks.length)return '<div class="empty" style="font-size:14px">No properties.</div>';
     return ks.map(k=>{const dis=groupBuilt(s,k);const c=SP[k].t==='prop'?GROUPS[SP[k].g].c:TRAMC;return `<label class="${dis?'dis':''}" title="${dis?'Sell buildings first':''}"><input type="checkbox" data-side="${side}" value="${k}" ${dis?'disabled':''}><i style="--c:${c}"></i>${esc(SP[k].n)}${s.own[k].m?' <span class="chip">mortgaged</span>':''}</label>`;}).join('');};
   const T=s.seats[to],M=s.seats[me];
-  $('modal').innerHTML=`<div class="overlay" data-act="close-bg"><div class="modal trade" role="dialog" style="max-width:640px"><button class="x" data-act="close" aria-label="Close">×</button>
+  $('modal').innerHTML=tt(`<div class="overlay" data-act="close-bg"><div class="modal trade" role="dialog" style="max-width:640px"><button class="x" data-act="close" aria-label="Close">×</button>
   <h2><span class="riso" data-t="Make a deal">Make a deal</span></h2>
   <div style="display:flex;align-items:center;gap:10px;margin-top:12px">Trade with <select id="t-to">${others.map(k=>`<option value="${k}" ${k===to?'selected':''}>${esc(nm(s,k))}${s.seats[k].bot?' (bot)':''}</option>`).join('')}</select></div>
   <div class="tcols"><div class="tcol"><h4>You give</h4>${list(me,'give')}<div class="cash">Cash <input type="number" id="t-gc" min="0" max="${M.cash}" step="10" value="0"> <span style="color:var(--ink2)">of ${money(M.cash)}</span></div>
@@ -781,7 +858,7 @@ function openTrade(to){const s=stateOf(curRow());const me=mySeat(s);if(me<0||s.o
    <div class="tcol"><h4>${esc(T.name)} gives</h4>${list(to,'get')}<div class="cash">Cash <input type="number" id="t-tc" min="0" max="${T.cash}" step="10" value="0"> <span style="color:var(--ink2)">of ${money(T.cash)}</span></div>
    ${T.jc?`<label><input type="checkbox" id="t-tj"> A City Hall pass</label>`:''}</div></div>
   <div class="err" id="t-err"></div><div style="display:flex;gap:12px;margin-top:16px"><button class="btn pink" id="t-send" data-act="t-send">Send offer</button><button class="btn ghost" data-act="close">Cancel</button></div>
-  <p style="font-size:13px;color:var(--ink2);margin:12px 0 0">Properties change hands as they are, mortgages included. ${T.bot?'Bots answer within a few seconds.':'They’ll get a notification and can accept any time.'}</p></div></div>`;}
+  <p style="font-size:13px;color:var(--ink2);margin:12px 0 0">Properties change hands as they are, mortgages included. ${T.bot?'Bots answer within a few seconds.':'They’ll get a notification and can accept any time.'}</p></div></div>`);}
 async function sendTrade(){const s=stateOf(curRow());const me=mySeat(s),to=S.modal.to;const pick=side=>[...document.querySelectorAll(`input[data-side="${side}"]:checked`)].map(x=>+x.value);
   const t={from:me,to,give:{p:pick('give'),c:Math.max(0,Math.floor(+($('t-gc').value)||0)),j:$('t-gj')&&$('t-gj').checked?1:0},get:{p:pick('get'),c:Math.max(0,Math.floor(+($('t-tc').value)||0)),j:$('t-tj')&&$('t-tj').checked?1:0}};
   const err=tradeErr(s,{...t,id:0});if(err){$('t-err').textContent=err;return;}
@@ -789,21 +866,22 @@ async function sendTrade(){const s=stateOf(curRow());const me=mySeat(s),to=S.mod
     log(st,`${nm(st,me)} offers ${nm(st,to)} a trade.`,me);});toast(`Offer sent to ${nm(s,to)}.`);}
 
 /* ---------- actions ---------- */
-function defaultSetup(){return{mode:'quick',seats:['hard','none','none']};}
+function defaultSetup(){return{mode:'quick',city:localStorage.getItem('payup-city')||'default',seats:['hard','none','none']};}
 async function createTable(st,title){const me=S.me;const seats=[{id:me.id,name:me.name,tok:0,emo:myEmo()}];const used={easy:0,hard:0};
   st.seats.forEach(v=>{if(v==='none')return;const tok=seats.length;if(v==='open')seats.push({id:null,name:'Open seat',open:true,tok});
     else if(v==='easy'||v==='hard')seats.push({id:null,bot:v,name:BOTN[v][used[v]++],tok});else if(v.startsWith('inv:'))seats.push({id:null,invite:v.slice(4),name:nameOf(v.slice(4)),tok});});
   if(seats.length<2){toast('Add at least one opponent.');return;}
-  const s={v:1,status:'lobby',mode:st.mode,host:me.id,seats,log:[],trades:[]};fillEmo(s);if(!seats.some(p=>!p.id&&!p.bot))startGame(s);
+  const s={v:1,status:'lobby',mode:st.mode,host:me.id,seats,log:[],trades:[]};if(cityOf(st.city)!=='default')s.city=st.city;useCity(s.city);fillEmo(s);if(!seats.some(p=>!p.id&&!p.bot))startGame(s);
   try{const row=await zoink.add('Games',{Game:title||`${me.name.split(' ')[0]}’s table`,Mode:st.mode,Host:me.id,State:JSON.stringify(s),...cols(s)});openTable(row.id);}catch(e){toast(e.message||'Could not open the table.');}}
 function openTable(id){S.gameId=id;S.builtFor=null;S.confirm=null;closeModal();const s=stateOf(curRow());S.confettiFor=s&&s.over?id:null;S.view=s&&s.status==='playing'?'game':'lobby';render();window.scrollTo(0,0);}
 async function rematch(){const r=curRow(),s=stateOf(r);const me=mySeat(s);if(me<0)return;
-  const seats=s.seats.filter((_,k)=>k!==me).sort((a,b)=>a.tok-b.tok).map(p=>p.bot?p.bot:p.id?'inv:'+p.id:'open');await createTable({mode:s.mode,seats},`${r.Game.replace(/ \(rematch.*\)$/,'')} (rematch)`);}
+  const seats=s.seats.filter((_,k)=>k!==me).sort((a,b)=>a.tok-b.tok).map(p=>p.bot?p.bot:p.id?'inv:'+p.id:'open');await createTable({mode:s.mode,city:s.city,seats},`${r.Game.replace(/ \(rematch.*\)$/,'')} (rematch)`);}
 function act(a,el){const k=+el.dataset.k,id=el.dataset.id;const s=S.view==='game'?stateOf(curRow()):null;const me=s?mySeat(s):-1;if(a!=='bankrupt'&&a!=='resign')S.confirm=null;
   switch(a){
   case 'home':S.view='home';S.gameId=null;closeModal();render();window.scrollTo(0,0);break;
   case 'go':if(el.dataset.v==='setup')S.setup=defaultSetup();S.view=el.dataset.v;render();window.scrollTo(0,0);break;
   case 'mode':S.setup.mode=el.dataset.v;render();break;
+  case 'city':S.setup.city=el.dataset.v;try{localStorage.setItem('payup-city',el.dataset.v);}catch(e){}render();break;
   case 'emo':{const e=el.dataset.v;if(!EMOJI.includes(e))break;setMyEmo(e);
     if(S.view==='lobby')mutate(st=>{if(st.status!=='lobby')return false;const p=st.seats.find(q=>q.id===S.me.id);if(!p)return false;if(st.seats.some(q=>q!==p&&q.emo===e))return 'Someone already has that piece.';p.emo=e;});
     else render();break;}
