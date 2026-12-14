@@ -1,0 +1,42 @@
+{
+  "name": "payup-lan",
+  "productName": "Pay Up!",
+  "version": "1.0.0",
+  "description": "Pay Up! \u2014 the property-trading board game, for friends on the same network",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "serve": "node server.js",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "dev.payup.lan",
+    "productName": "Pay Up!",
+    "files": [
+      "main.js",
+      "preload.js",
+      "server.js",
+      "launcher.html",
+      "game/**",
+      "node_modules/**"
+    ],
+    "mac": {
+      "target": "zip",
+      "category": "public.app-category.board-games"
+    },
+    "win": {
+      "target": "zip"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  }
+}
