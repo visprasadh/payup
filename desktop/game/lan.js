@@ -27,7 +27,7 @@
     if (!bar) {
       bar = document.createElement('div');
       bar.setAttribute('role', 'status');
-      bar.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:500;background:var(--ink,#2b2a33);color:var(--paper,#ebe4d5);font:600 14px/1.2 system-ui,sans-serif;padding:9px 16px;border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.25)';
+      bar.style.cssText = 'position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));max-width:calc(100vw - 24px);text-align:center;transform:translateX(-50%);z-index:500;background:var(--ink,#2b2a33);color:var(--paper,#ebe4d5);font:600 14px/1.2 system-ui,sans-serif;padding:9px 16px;border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.25)';
       (document.body || document.documentElement).appendChild(bar);
     }
     bar.textContent = text;
@@ -117,20 +117,36 @@
   // ---- The host shows its online code in a corner, ready to copy ----
   function codeChip(code, link) {
     const show = () => {
+      const st = document.createElement('style');
+      st.textContent = '#payup-code{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:300;display:flex;align-items:center;gap:10px;background:var(--card,#f5efe2);color:var(--ink,#2b2a33);border:1.5px solid var(--ink,#2b2a33);box-shadow:3px 3px 0 var(--pink,#d4418a);padding:7px 8px 7px 12px;font:600 13px/1.1 var(--fd,system-ui),sans-serif;max-width:calc(100vw - 28px)}'
+        + '#payup-code b{font-family:var(--fm,monospace);font-size:14px;white-space:nowrap}'
+        + '#payup-code button{font:700 12px var(--fd,system-ui),sans-serif;border:1.5px solid currentColor;background:transparent;color:inherit;padding:4px 8px;cursor:pointer;white-space:nowrap;touch-action:manipulation}'
+        + '#payup-code button.p{background:var(--blue,#1d629f);color:var(--onb,#fff)}'
+        + '#payup-code button.x{border:0;font-size:16px;opacity:.6}'
+        + 'body.payup-coded{padding-bottom:64px}'
+        + '@media (max-width:600px),(max-height:500px){#payup-code{gap:6px;padding:5px 4px 5px 9px;font-size:12px}#payup-code .l{display:none}#payup-code b{font-size:13px}#payup-code button{padding:6px 8px}#payup-code button.x{padding:6px 4px}body.payup-coded{padding-bottom:54px}}'
+        + '@media (max-height:500px) and (orientation:landscape) and (min-width:600px){body.payup-coded:has(.tablewrap) #payup-code{left:auto;right:max(14px,env(safe-area-inset-right))}body.payup-coded:has(.tablewrap){padding-bottom:0}}';;
+      document.head.appendChild(st);
       const d = document.createElement('div');
       d.id = 'payup-code';
-      d.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:300;display:flex;align-items:center;gap:10px;background:var(--card,#f5efe2);color:var(--ink,#2b2a33);border:1.5px solid var(--ink,#2b2a33);box-shadow:3px 3px 0 var(--pink,#d4418a);padding:7px 8px 7px 12px;font:600 13px/1.1 var(--fd,system-ui),sans-serif';
-      d.innerHTML = '<span style="opacity:.65">Online code</span><b style="font-family:var(--fm,monospace);font-size:14px"></b>'
-        + '<button style="font:700 12px var(--fd,system-ui),sans-serif;border:1.5px solid currentColor;background:var(--blue,#1d629f);color:var(--onb,#fff);padding:4px 8px;cursor:pointer">Copy</button>'
- + (link ? '<button data-link style="font:700 12px var(--fd,system-ui),sans-serif;border:1.5px solid currentColor;background:transparent;color:inherit;padding:4px 8px;cursor:pointer">Copy link</button>' : '')
-        + '<button aria-label="Hide" style="border:0;background:none;color:inherit;font-size:16px;cursor:pointer;opacity:.6">×</button>';
+      const share = link && navigator.share && matchMedia('(pointer:coarse)').matches;
+      d.innerHTML = '<span class="l" style="opacity:.65">Online code</span><b></b>'
+        + '<button class="p">Copy</button>'
+        + (link ? '<button data-link>' + (share ? 'Share' : 'Copy link') + '</button>' : '')
+        + '<button class="x" aria-label="Hide">×</button>';
       d.querySelector('b').textContent = code;
       const btns = d.querySelectorAll('button'), copy = btns[0], hide = btns[btns.length - 1];
       const copier = (b, text, label) => () => navigator.clipboard.writeText(text).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = label, 1500); });
       copy.onclick = copier(copy, code, 'Copy');
-      if (link) { const l = d.querySelector('[data-link]'); l.onclick = copier(l, link, 'Copy link'); }
-      hide.onclick = () => d.remove();
+      if (link) {
+        const l = d.querySelector('[data-link]');
+        l.onclick = share
+          ? () => navigator.share({ title: 'Pay Up!', text: 'Join my Pay Up! table. Code: ' + code, url: link }).catch(() => {})
+          : copier(l, link, 'Copy link');
+      }
+      hide.onclick = () => { d.remove(); document.body.classList.remove('payup-coded'); };
       document.body.appendChild(d);
+      document.body.classList.add('payup-coded');
     };
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
   }
