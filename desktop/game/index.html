@@ -146,6 +146,22 @@ input[type=number]{font-family:var(--fm);width:110px}
 .panel{display:flex;flex-direction:column;gap:18px;width:352px}
 .pl{display:grid;grid-template-columns:30px 1fr auto;gap:2px 10px;align-items:center;padding:10px 8px;border-bottom:1.5px dashed rgba(var(--inkrgb),.25);position:relative}
 .pl:last-child{border-bottom:0}
+.emo{display:inline-grid;place-items:center;width:var(--sz,100%);height:var(--sz,100%);border-radius:50%;background:var(--card);border:2.5px solid var(--c);box-shadow:0 0 0 1.5px var(--ink);
+  font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;font-size:calc(var(--sz,24px)*.62);line-height:1;vertical-align:middle;flex:none;user-select:none}
+.tok .emo{font-size:calc(var(--bs)*.026);border-width:2px}
+.sp .own .emo{font-size:.8em;border-width:1.5px;box-shadow:none}
+.emopick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.emob{font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;font-size:21px;width:40px;height:40px;border:1.5px solid var(--ink);background:var(--card);cursor:pointer;border-radius:2px;padding:0;line-height:1;transition:transform .08s}
+.emob:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:2px 2px 0 var(--pink)}
+.emob.on{background:var(--yellow);box-shadow:2px 2px 0 var(--blue)}
+.emob:disabled{opacity:.28;cursor:not-allowed}
+.coinfly{position:fixed;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;z-index:420;pointer-events:none;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#fff3b0 0 18%,#f4c542 40%,#c98f12 100%);border:1.5px solid #6b4a00;color:#6b4a00;font:800 12px/1 var(--fm);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.moneypop{position:fixed;z-index:430;pointer-events:none;font:800 19px/1 var(--fd);transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 1px 0 var(--card),0 0 6px var(--card)}
+.moneypop.gain{color:var(--green)}.moneypop.loss{color:var(--err)}
+.pc.bump{animation:bump .45s ease-out}.pc.ding{animation:ding .45s ease-out}
+@keyframes bump{30%{transform:scale(1.18);color:var(--green)}}
+@keyframes ding{30%{transform:scale(.9);color:var(--err)}}
 .pl.turn{background:var(--hl)}
 .pl.turn::before{content:'';position:absolute;left:-16px;top:8px;bottom:8px;width:5px;background:var(--ink)}
 .pl.out{opacity:.45}
@@ -370,7 +386,8 @@ function applyTrade(s,t){const mv=(side,a,b)=>{for(const k of side.p)s.own[k].o=
 function tradeText(s,side){const a=side.p.map(k=>SP[k].n);if(side.c)a.push(money(side.c));if(side.j)a.push(side.j>1?side.j+' City Hall passes':'a City Hall pass');return a.length?a.join(', '):'nothing';}
 
 /* game setup */
-function startGame(s){s.seats=shuffle(s.seats).map(p=>({...p,cash:1500,pos:0,jail:0,jc:0,out:false}));
+function fillEmo(s){const used=s.seats.map(p=>p.emo).filter(Boolean);for(const p of s.seats)if(!p.emo&&(p.id||p.bot)){const free=EMOJI.filter(e=>!used.includes(e));p.emo=free[Math.floor(Math.random()*free.length)]||EMOJI[0];used.push(p.emo);}}
+function startGame(s){fillEmo(s);s.seats=shuffle(s.seats).map(p=>({...p,cash:1500,pos:0,jail:0,jc:0,out:false}));
   const M=MODES[s.mode];Object.assign(s,{status:'playing',max:M.max,round:1,turn:0,phase:'roll',own:{},pot:0,deck:shuffle(CARDS.map((_,k)=>k)),
     debts:[],trades:[],log:[],dice:[3,4],rollId:0,dbl:0,extra:false,offer:null,card:null,over:false,winner:null,tid:1});
   log(s,`The table is set. ${nm(s,0)} rolls first.`,0);
@@ -430,6 +447,11 @@ function themeBtn(){const d=S.theme==='dark';return `<button class="btn sm ghost
 /* ==== UI ==== */
 const TOK=[{c:INK.pink,s:'circle'},{c:INK.blue,s:'tri'},{c:INK.orange,s:'square'},{c:INK.green,s:'star'}];
 const BOTN={easy:['Penny','Nickel','Dime'],hard:['Ledger','Margin','Audit']};
+const EMOJI=['🐶','🐱','🦊','🐼','🐸','🐙','🦄','🐝','🦖','🐧','🐳','🦁','🚗','🚀','🎩','👑','💎','🍕','🌵','⚓','🎸','👻','🤖','🍄'];
+function piece(p,size){if(!p)return '';if(!p.emo)return tokSVG(p.tok,size);return `<span class="emo" style="--c:${TOK[p.tok%4].c};${size?`--sz:${size}px`:''}" aria-hidden="true">${p.emo}</span>`;}
+function myEmo(){let e=null;try{e=localStorage.getItem('payup-emoji');}catch(x){}if(!EMOJI.includes(e)){e=EMOJI[Math.floor(Math.random()*EMOJI.length)];try{localStorage.setItem('payup-emoji',e);}catch(x){}}return e;}
+function setMyEmo(e){try{localStorage.setItem('payup-emoji',e);}catch(x){}}
+function emoPicker(cur,taken){return `<div class="emopick" role="group" aria-label="Pick your piece">${EMOJI.map(e=>`<button class="emob ${e===cur?'on':''}" data-act="emo" data-v="${e}" aria-pressed="${e===cur}" ${taken.includes(e)&&e!==cur?'disabled':''}>${e}</button>`).join('')}</div>`;}
 const TRAMC='var(--tram)';
 function tokSVG(k,size){const t=TOK[k%4];const sh={circle:'<circle cx="12" cy="12" r="8.6"/>',tri:'<path d="M12 3.2 21.4 20H2.6Z"/>',square:'<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="1.5"/>',
   star:'<path d="m12 2.6 2.8 5.9 6.5.8-4.8 4.5 1.2 6.4L12 17l-5.7 3.2 1.2-6.4-4.8-4.5 6.5-.8z"/>'}[t.s];
@@ -463,6 +485,9 @@ const nameOf=id=>{const p=S.people.find(p=>p.id===id);return p?p.name:'Someone';
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
 let AC;function tone(f,d,type='sine',v=.05,w=0){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+w;o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);}catch(e){}}
 const SFX={rattle:()=>{for(let i=0;i<6;i++)tone(180+Math.random()*260,.04,'triangle',.05,i*.06);},coin:()=>{tone(988,.09,'square',.03);tone(1319,.18,'square',.03,.08);},
+  clink:(i,up)=>tone((up?1900:1500)+i*90+Math.random()*120,.06,'triangle',.035),
+  gain:()=>{tone(1319,.09,'square',.028);tone(1760,.22,'square',.028,.08);tone(2637,.25,'sine',.02,.16);},
+  loss:()=>{const t=(f,d,w)=>tone(f,d,'sawtooth',.03,w);t(392,.14,0);t(330,.14,.13);t(262,.32,.26);},
   card:()=>{tone(520,.08,'triangle',.05);tone(780,.12,'triangle',.05,.07);},win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.06,i*.12))};
 
 function cols(s){const done=s.over||s.status==='finished';const T=s.status==='playing'&&!s.over?s.seats[s.turn]:null;
@@ -485,7 +510,7 @@ function render(){closeStaleModal();const v=S.view;
   $app.innerHTML=({home:homeV,setup:setupV,lobby:lobbyV,fame:fameV,rules:rulesV}[v]||homeV)();}
 function topbar(){return `<div class="topbar"><button class="brand riso" data-t="PAY UP!" data-act="home">PAY UP!</button><div class="navs">${themeBtn()}
   <button class="btn sm ghost" data-act="go" data-v="rules">How to play</button><button class="btn sm ghost" data-act="go" data-v="fame">Hall of fame</button></div></div>`;}
-function seatToks(s){return `<span class="toks">${s.seats.map(p=>tokSVG(p.tok,16)).join('')}</span>`;}
+function seatToks(s){return `<span class="toks">${s.seats.map(p=>piece(p,16)).join('')}</span>`;}
 function homeV(){const me=S.me&&S.me.id;const G=S.rows.map(r=>({r,s:stateOf(r)})).filter(x=>x.s);
   const mine=G.filter(x=>(x.s.status==='lobby'||(x.s.status==='playing'&&!x.s.over))&&x.s.seats.some(p=>p.id===me||(p.invite===me&&!p.id)));
   const open=G.filter(x=>x.s.status==='lobby'&&!x.s.seats.some(p=>p.id===me)&&x.s.seats.some(p=>p.open&&!p.id));
@@ -501,13 +526,14 @@ function homeV(){const me=S.me&&S.me.id;const G=S.rows.map(r=>({r,s:stateOf(r)})
   <div class="cols"><div class="card"><div class="label">Your tables</div><ul class="list">${mine.length?mine.map(x=>li(x,`<button class="btn sm" data-act="open" data-id="${x.r.id}">Open</button>`)).join(''):'<li class="empty">No games on the go. Set one up!</li>'}</ul></div>
   <div class="card pinkshadow"><div class="label">Open seats</div><ul class="list">${open.length?open.map(x=>li(x,`<button class="btn sm pink" data-act="open" data-id="${x.r.id}">Join</button>`)).join(''):'<li class="empty">Nobody is waiting for players right now.</li>'}</ul>
   ${watch.length?`<div class="label" style="margin-top:14px">Watch a game</div><ul class="list">${watch.map(x=>li(x,`<button class="btn sm ghost" data-act="open" data-id="${x.r.id}">Watch</button>`)).join('')}</ul>`:''}</div></div>
-  ${done.length?`<div class="card" style="margin-top:26px"><div class="label">Recent results</div><ul class="list">${done.map(x=>{const s=x.s;return `<li><div><div class="t">${tokSVG(s.seats[s.winner].tok,16)} ${esc(nm(s,s.winner))} won ${esc(x.r.Game)}</div><div class="s">${MODES[s.mode].n} · ${s.round} rounds · net worth ${money(s.final[s.winner])}</div></div><button class="btn sm ghost" data-act="open" data-id="${x.r.id}">View</button></li>`;}).join('')}</ul></div>`:''}</div>`;}
+  ${done.length?`<div class="card" style="margin-top:26px"><div class="label">Recent results</div><ul class="list">${done.map(x=>{const s=x.s;return `<li><div><div class="t">${piece(s.seats[s.winner],16)} ${esc(nm(s,s.winner))} won ${esc(x.r.Game)}</div><div class="s">${MODES[s.mode].n} · ${s.round} rounds · net worth ${money(s.final[s.winner])}</div></div><button class="btn sm ghost" data-act="open" data-id="${x.r.id}">View</button></li>`;}).join('')}</ul></div>`:''}</div>`;}
 function setupV(){const st=S.setup;const ppl=S.people.filter(p=>!p.bot&&(!S.me||p.id!==S.me.id));
   const opt=(v,l,cur)=>`<option value="${esc(v)}" ${cur===v?'selected':''}>${esc(l)}</option>`;
   return `<div class="wrap">${topbar()}<div class="card" style="max-width:720px;margin:0 auto"><h2 style="font-size:34px"><span class="riso" data-t="New table">New table</span></h2>
   <div class="label" style="margin-top:18px">Game length</div><div class="modes">${Object.entries(MODES).map(([k,m])=>`<button class="mode ${st.mode===k?'on':''}" data-act="mode" data-v="${k}" id="mode-${k}"><div class="mn">${m.n}</div><div class="md">${m.d}</div></button>`).join('')}</div>
   <div class="label">Seats</div><div>
-  <div class="seat">${tokSVG(0,28)}<div class="who">${esc(S.me?S.me.name:'You')} <span class="chip">you</span></div></div>
+  <div class="seat">${piece({tok:0,emo:myEmo()},28)}<div class="who">${esc(S.me?S.me.name:'You')} <span class="chip">you</span></div></div>
+  <div class="label" style="margin-top:10px">Your piece</div>${emoPicker(myEmo(),[])}
   ${[0,1,2].map(n=>`<div class="seat">${tokSVG(n+1,28)}<div class="who">Seat ${n+2}</div><select id="seat-${n}" data-seat="${n}">
     ${opt('none','— empty —',st.seats[n])}${opt('open','Open seat (anyone who joins)',st.seats[n])}${ppl.map(p=>opt('inv:'+p.id,'Invite '+p.name,st.seats[n])).join('')}
     ${opt('easy','Bot · easy-going',st.seats[n])}${opt('hard','Bot · sharp',st.seats[n])}</select></div>`).join('')}</div>
@@ -524,7 +550,8 @@ function lobbyV(){const r=curRow(),s=stateOf(r);if(!s)return `<div class="wrap">
     else who=`<span style="color:var(--ink2)">Open seat</span>`;
     if(!p.id&&!p.bot&&!seated&&(p.open||p.invite===me)&&s.status==='lobby')act=`<button class="btn sm pink" id="take-${k}" data-act="take" data-k="${k}">Take this seat</button>`;
     if(p.id===me&&!host&&s.status==='lobby')act=`<button class="btn sm ghost" data-act="leave">Leave</button>`;
-    return `<div class="seat">${tokSVG(p.tok,28)}<div class="who">${who}</div>${act}</div>`;}).join('')}
+    return `<div class="seat">${piece(p,28)}<div class="who">${who}</div>${act}</div>`;}).join('')}
+  ${s.status==='lobby'&&seated?`<div class="label" style="margin-top:16px">Your piece</div>${emoPicker(s.seats.find(p=>p.id===me).emo,s.seats.map(p=>p.emo).filter(Boolean))}`:''}
   ${s.status==='lobby'&&host?`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px"><button class="btn pink" id="btn-start" data-act="start" ${unfilled?'disabled':''}>Start game</button>
     ${unfilled?`<button class="btn yellow" data-act="startbots">Fill ${unfilled} empty seat${unfilled>1?'s':''} with bots &amp; start</button>`:''}<button class="btn ghost" data-act="cancel">Close table</button></div>`:''}
   ${s.status==='lobby'&&!host?`<p style="color:var(--ink2);margin-top:16px">The host starts the game once everyone is seated.</p>`:''}
@@ -562,16 +589,16 @@ function tileHTML(s,i){const sp=SP[i],o=s.own&&s.own[i];let h='';
   else if(sp.t==='card')h+=`<div class="nm">Gazette</div>${IC.card}<div class="pr">draw</div>`;
   else if(sp.t==='tax')h+=`<div class="nm">City Levy</div>${IC.tax}<div class="pr">pay $100</div>`;
   else{const sub={go:'collect $200',jail:'just visiting',free:s.pot?`pot ${money(s.pot)}`:'pot is empty',bust:'go to the Cooler'}[sp.t];h+=`${IC[sp.t]}<div class="nm">${sp.n}</div><div class="sub">${sub}</div>`;}
-  if(o)h+=`<div class="own" title="${esc(nm(s,o.o))}">${tokSVG(s.seats[o.o].tok)}</div>`;return h;}
+  if(o)h+=`<div class="own" title="${esc(nm(s,o.o))}">${piece(s.seats[o.o])}</div>`;return h;}
 function miniDeed(k){const sp=SP[k];const c=sp.t==='prop'?GROUPS[sp.g].c:TRAMC;return `<div class="mini-deed"><div class="sw" style="--c:${c}"></div><div class="in"><div class="n">${esc(sp.n)}</div>
   <div class="r">${sp.t==='prop'?`${GROUPS[sp.g].n} · rent ${money(sp.rent[0])}, ${money(sp.rent[0]*2)} with the set`:'Tram line · fare $25–$100'}</div></div></div>`;}
 function promptHTML(s,me){
   if(s.over){const w=s.winner;const order=s.seats.map((p,k)=>k).sort((a,b)=>s.final[b]-s.final[a]);
-    return `<div class="who">${tokSVG(s.seats[w].tok,26)} ${esc(nm(s,w))} wins!</div><div class="sub">${order.map((k,n)=>`${n+1}. ${esc(nm(s,k))} · ${s.seats[k].out?'bankrupt':money(s.final[k])}`).join('<br>')}</div>
+    return `<div class="who">${piece(s.seats[w],26)} ${esc(nm(s,w))} wins!</div><div class="sub">${order.map((k,n)=>`${n+1}. ${esc(nm(s,k))} · ${s.seats[k].out?'bankrupt':money(s.final[k])}`).join('<br>')}</div>
     <div class="row">${me>=0?'<button class="btn pink" id="btn-rematch" data-act="rematch">Rematch</button>':''}<button class="btn ghost" data-act="home">All tables</button></div>`;}
   const P=s.seats[s.turn],mine=s.turn===me;
   if(!mine){const verb={roll:P.jail?'is stuck in the Cooler':s.extra?'rolled doubles, going again':'is about to roll',buy:`is thinking about ${SP[s.offer]?SP[s.offer].n:'a deed'}`,debt:'is scrambling for cash',end:'is wrapping up the turn'}[s.phase]||'';
-    return `<div class="who">${tokSVG(P.tok,24)} ${esc(P.name)}</div><div class="sub">${P.bot?'<span class="chip">bot</span> ':''}${verb}${P.bot?'…':'.'}</div>${s.phase==='buy'&&s.offer!=null?miniDeed(s.offer):''}`;}
+    return `<div class="who">${piece(P,24)} ${esc(P.name)}</div><div class="sub">${P.bot?'<span class="chip">bot</span> ':''}${verb}${P.bot?'…':'.'}</div>${s.phase==='buy'&&s.offer!=null?miniDeed(s.offer):''}`;}
   if(s.phase==='roll'){if(P.jail)return `<div class="who">You're in the Cooler</div><div class="sub">Attempt ${P.jail} of 3. Roll doubles to walk free, or pay your way out.</div>
       <div class="row"><button class="btn big" id="btn-roll" data-act="roll">Roll for doubles</button><button class="btn pink" data-act="bail" ${P.cash<BAIL?'disabled':''}>Pay $50</button>${P.jc?'<button class="btn yellow" data-act="usepass">Use City Hall pass</button>':''}</div>`;
     return `<div class="who">${s.extra?'Doubles! Roll again':'Your roll'}</div><div class="row"><button class="btn big" id="btn-roll" data-act="roll">Roll the dice</button></div><div class="sub">Tap your properties to build or mortgage · press R to roll</div>`;}
@@ -585,8 +612,8 @@ function panelHTML(s,me){const playing=!s.over;
   const players=s.seats.map((p,k)=>{const owned=BUYABLE.filter(x=>s.own[x]&&s.own[x].o===k);let last=null;
     const props=owned.map(x=>{const g=SP[x].g||'T';const gap=last!==null&&g!==last;last=g;return sw(x).replace('<i class="',`<i class="${gap?'gap ':''}`);}).join('');
     const st=p.out?'bankrupt':p.jail?'in the Cooler':`on ${SP[p.pos].n}`;
-    return `<div class="pl ${k===s.turn&&playing?'turn':''} ${p.out?'out':''}"><div>${tokSVG(p.tok,28)}</div><div style="min-width:0"><div class="pn">${esc(p.name)}${k===me?' <span class="chip">you</span>':''}${p.bot?` <span class="chip">${p.bot==='easy'?'easy':'sharp'} bot</span>`:''}</div>
-      <div class="st">${st}${p.jc?' · 🎟 pass':''}</div></div><div><div class="pc">${money(p.cash)}</div><div class="pw">worth ${money(worth(s,k))}</div></div>${props?`<div class="props">${props}</div>`:''}</div>`;}).join('');
+    return `<div class="pl ${k===s.turn&&playing?'turn':''} ${p.out?'out':''}"><div>${piece(p,28)}</div><div style="min-width:0"><div class="pn">${esc(p.name)}${k===me?' <span class="chip">you</span>':''}${p.bot?` <span class="chip">${p.bot==='easy'?'easy':'sharp'} bot</span>`:''}</div>
+      <div class="st">${st}${p.jc?' · 🎟 pass':''}</div></div><div><div class="pc" id="pc-${k}">${money(p.cash)}</div><div class="pw">worth ${money(worth(s,k))}</div></div>${props?`<div class="props">${props}</div>`:''}</div>`;}).join('');
   const canAct=me>=0&&playing&&!s.seats[me].out;
   const trades=(s.trades||[]).map(t=>{const mineFrom=t.from===me,mineTo=t.to===me;
     return `<div class="tr"><b>${esc(nm(s,t.from))}</b> offers <b>${esc(nm(s,t.to))}</b>: <b>${esc(tradeText(s,t.give))}</b> in exchange for <b>${esc(tradeText(s,t.get))}</b>.
@@ -610,13 +637,47 @@ function renderGame(){const r=curRow(),s=stateOf(r);
   $('c-prompt').innerHTML=promptHTML(s,me);
   const showCard=s.card&&!s.over;$('c-card').innerHTML=showCard?`<div class="gz"><div class="mast">The Gazette <span>for ${esc(nm(s,s.card.seat))}</span></div><div class="hl">${esc(CARDS[s.card.id].h)}</div><div class="bd">${esc(CARDS[s.card.id].b)}</div></div>`:'';
   $('panel').innerHTML=panelHTML(s,me);
+  moneyFx(s);
   if(!S.rolling)moveTokens(s);
   if(S.modal&&S.modal.type==='deed')openDeed(S.modal.k,true);
   if(s.over&&S.confettiFor!==S.gameId){S.confettiFor=S.gameId;if(S.lastRoll!==null)confetti();}
   botTick(s);}
+/* ---------- money on the move: coins fly from payer to payee ---------- */
+const POT_SPACE=SP.findIndex(sp=>sp.t==='free');
+function transfers(a,b){const parts=[];b.cash.forEach((c,k)=>{const d=c-a.cash[k];if(d)parts.push({who:k,d});});const dp=b.pot-a.pot;if(dp)parts.push({who:'pot',d:dp});
+  const pay=parts.filter(p=>p.d<0).map(p=>({who:p.who,left:-p.d})),get=parts.filter(p=>p.d>0).map(p=>({who:p.who,left:p.d})),out=[];
+  for(const g of get){for(const p of pay){if(!g.left)break;if(!p.left)continue;const x=Math.min(g.left,p.left);out.push({from:p.who,to:g.who,a:x});g.left-=x;p.left-=x;}if(g.left)out.push({from:'bank',to:g.who,a:g.left});}
+  for(const p of pay)if(p.left)out.push({from:p.who,to:'bank',a:p.left});return out;}
+function moneyPt(who){const el=who==='bank'?document.querySelector('.dice'):who==='pot'?$('sp-'+POT_SPACE):$('pc-'+who);if(!el)return null;const r=el.getBoundingClientRect();if(!r.width)return null;
+  return typeof who==='number'?[r.right-r.width*.35,r.top+r.height/2]:[r.left+r.width/2,r.top+r.height/2];}
+function moneyFx(s){const snap={gid:S.gameId,cash:s.seats.map(p=>p.cash),pot:s.pot||0},prev=S.money;S.money=snap;
+  if(!prev||prev.gid!==snap.gid||prev.cash.length!==snap.cash.length||prev.cash.some(c=>typeof c!=='number'))return;
+  const moves=transfers(prev,snap);if(!moves.length)return;
+  // Hold each player's shown cash at the old amount until the coins land.
+  const shown={};moves.forEach(m=>[m.from,m.to].forEach(w=>{if(typeof w==='number'&&!(w in shown)){shown[w]=prev.cash[w];const el=$('pc-'+w);if(el)el.textContent=money(prev.cash[w]);}}));
+  S.moneyQ=(S.moneyQ||Promise.resolve()).then(()=>new Promise(done=>{let n=0;(function wait(){if((S.rolling||S.walking)&&n++<60)return setTimeout(wait,100);playMoves(moves,shown).then(done);})();}));}
+function tweenCash(k,from,to,ms){const el=$('pc-'+k);if(!el)return;const t0=performance.now();el.classList.remove('bump','ding');void el.offsetWidth;el.classList.add(to>from?'bump':'ding');
+  (function step(t){const f=Math.min(1,(t-t0)/ms),v=from+(to-from)*(1-Math.pow(1-f,3));const e=$('pc-'+k);if(e)e.textContent=money(v);if(f<1)requestAnimationFrame(step);})(t0);}
+function pop(pt,text,cls){const d=document.createElement('div');d.className='moneypop '+cls;d.textContent=text;d.style.left=(pt[0]-10)+'px';d.style.top=(pt[1]-18)+'px';document.body.appendChild(d);
+  d.animate([{opacity:0,transform:'translate(-50%,-30%) scale(.8)'},{opacity:1,transform:'translate(-50%,-90%) scale(1.08)',offset:.2},{opacity:1,transform:'translate(-50%,-140%)',offset:.75},{opacity:0,transform:'translate(-50%,-190%)'}],{duration:1500,easing:'ease-out'}).onfinish=()=>d.remove();}
+function playMoves(moves,shown){const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return Promise.all(moves.map((m,j)=>new Promise(done=>setTimeout(()=>{
+    const a=moneyPt(m.from),b=moneyPt(m.to),fromP=typeof m.from==='number',toP=typeof m.to==='number';
+    if(fromP){if(a)pop(a,'−'+money(m.a),'loss');SFX.loss();tweenCash(m.from,shown[m.from],shown[m.from]-m.a,500);shown[m.from]-=m.a;}
+    const land=()=>{if(toP){if(b)pop(b,'+'+money(m.a),'gain');tweenCash(m.to,shown[m.to],shown[m.to]+m.a,450);shown[m.to]+=m.a;}SFX.gain();done();};
+    if(!a||!b||calm){land();return;}
+    const n=Math.max(1,Math.min(9,Math.round(Math.log2(m.a/10))+1)),lift=Math.min(140,40+Math.hypot(b[0]-a[0],b[1]-a[1])*.25);let left=n;
+    for(let i=0;i<n;i++){const c=document.createElement('div');c.className='coinfly';c.textContent='$';document.body.appendChild(c);
+      const jx=(Math.random()-.5)*16,jy=(Math.random()-.5)*10,mx=(a[0]+b[0])/2+jx,my=Math.min(a[1],b[1])-lift+jy;
+      const anim=c.animate([{transform:`translate(${a[0]}px,${a[1]}px) scale(.5)`,opacity:0},{transform:`translate(${a[0]+jx}px,${a[1]-10}px) scale(1)`,opacity:1,offset:.12},
+        {transform:`translate(${mx}px,${my}px) scale(1.15) rotate(180deg)`,offset:.55},{transform:`translate(${b[0]}px,${b[1]}px) scale(.7) rotate(360deg)`,opacity:.9}],
+        {duration:720,delay:i*75,easing:'cubic-bezier(.45,.05,.4,1)',fill:'backwards'});
+      anim.onfinish=()=>{c.remove();SFX.clink(i,toP);if(--left===0)land();};}
+  },j*260))));}
 function tilePt(k,slot,n){const el=$('sp-'+k);if(!el)return[0,0];const w=el.offsetWidth,h=el.offsetHeight;const x=el.offsetLeft+w/2,y=el.offsetTop+h/2;
   if(n<2)return[x,y];const o=[[-.2,-.17],[.2,-.17],[-.2,.19],[.2,.19]][slot%4];return[x+o[0]*w,y+o[1]*h];}
-function placeTokens(s){const L=$('tokens');if(!L)return;s.seats.forEach((p,k)=>{let t=$('tk-'+k);if(!t){t=document.createElement('div');t.id='tk-'+k;t.className='tok';t.innerHTML=tokSVG(p.tok);L.appendChild(t);}
+function placeTokens(s){const L=$('tokens');if(!L)return;s.seats.forEach((p,k)=>{let t=$('tk-'+k);if(!t){t=document.createElement('div');t.id='tk-'+k;t.className='tok';L.appendChild(t);}
+    const ph=piece(p);if(t.dataset.ph!==ph){t.innerHTML=ph;t.dataset.ph=ph;}
     t.classList.toggle('out',!!p.out);t.classList.toggle('active',!s.over&&s.turn===k);});
   const at={};s.seats.forEach((p,k)=>{if(p.out)return;const d=S.disp[k];(at[d]=at[d]||[]).push(k);});
   for(const d in at)at[d].forEach((k,slot)=>{const[x,y]=tilePt(+d,slot,at[d].length);const t=$('tk-'+k);t.style.left=x+'px';t.style.top=y+'px';});}
@@ -656,7 +717,7 @@ function openDeed(k,refresh){const s=stateOf(curRow());if(!s)return;const me=myS
     body=`<div class="deed"><div class="top ${[INK.teal,INK.blue,INK.purple].includes(c)?'dark':''}"><div class="bg" style="--c:${c}"></div><div class="bg2" style="--c:${c}"></div><div class="grp">${sp.t==='prop'?GROUPS[sp.g].n:'Tram line'}</div><div class="dn">${esc(sp.n)}</div></div>
     <div class="body"><table>${rows.map((r,n)=>`<tr class="${n===cur?'cur':''}"><td>${r[0]}</td><td>${money(r[1])}</td></tr>`).join('')}</table>
     <p style="font-size:14px;color:var(--ink2);margin:12px 0 0;line-height:1.45">Price ${money(sp.p)}${sp.t==='prop'?` · each house ${money(GROUPS[sp.g].hc)}, 5th build is a tower`:''}<br>Mortgage value ${money(mortVal(k))} · pay off for ${money(unmCost(k))}</p>
-    <div class="own">${o?`${tokSVG(s.seats[o.o].tok,20)} Owned by <b>${esc(nm(s,o.o))}</b>${o.m?' · <span class="chip pk">mortgaged</span>':''}${o.h?` · ${o.h===5?'a tower':o.h+' house'+(o.h>1?'s':'')}`:''}`:'<span style="color:var(--ink2)">For sale. Land here to buy it.</span>'}</div>
+    <div class="own">${o?`${piece(s.seats[o.o],20)} Owned by <b>${esc(nm(s,o.o))}</b>${o.m?' · <span class="chip pk">mortgaged</span>':''}${o.h?` · ${o.h===5?'a tower':o.h+' house'+(o.h>1?'s':'')}`:''}`:'<span style="color:var(--ink2)">For sale. Land here to buy it.</span>'}</div>
     ${acts?`<div class="acts">${acts}</div>`:''}${hint?`<p style="font-size:13px;color:var(--ink2);margin:10px 0 0">${hint}</p>`:''}</div></div>`;}
   else{const info={go:'Collect $200 every time you pass or land here.',jail:'Just visiting, unless you are doing time. Leave by rolling doubles, paying $50, or using a City Hall pass. After three misses you pay $50 and walk.',
       free:`Every fee, fine and levy is dropped here. Stop on it to scoop the lot. Right now: <b>${money(s.pot)}</b>.`,bust:'Go straight to the Cooler. Do not pass Payday, do not collect $200.',
@@ -686,11 +747,11 @@ async function sendTrade(){const s=stateOf(curRow());const me=mySeat(s),to=S.mod
 
 /* ---------- actions ---------- */
 function defaultSetup(){return{mode:'quick',seats:['hard','none','none']};}
-async function createTable(st,title){const me=S.me;const seats=[{id:me.id,name:me.name,tok:0}];const used={easy:0,hard:0};
+async function createTable(st,title){const me=S.me;const seats=[{id:me.id,name:me.name,tok:0,emo:myEmo()}];const used={easy:0,hard:0};
   st.seats.forEach(v=>{if(v==='none')return;const tok=seats.length;if(v==='open')seats.push({id:null,name:'Open seat',open:true,tok});
     else if(v==='easy'||v==='hard')seats.push({id:null,bot:v,name:BOTN[v][used[v]++],tok});else if(v.startsWith('inv:'))seats.push({id:null,invite:v.slice(4),name:nameOf(v.slice(4)),tok});});
   if(seats.length<2){toast('Add at least one opponent.');return;}
-  const s={v:1,status:'lobby',mode:st.mode,host:me.id,seats,log:[],trades:[]};if(!seats.some(p=>!p.id&&!p.bot))startGame(s);
+  const s={v:1,status:'lobby',mode:st.mode,host:me.id,seats,log:[],trades:[]};fillEmo(s);if(!seats.some(p=>!p.id&&!p.bot))startGame(s);
   try{const row=await zoink.add('Games',{Game:title||`${me.name.split(' ')[0]}’s table`,Mode:st.mode,Host:me.id,State:JSON.stringify(s),...cols(s)});openTable(row.id);}catch(e){toast(e.message||'Could not open the table.');}}
 function openTable(id){S.gameId=id;S.builtFor=null;S.confirm=null;closeModal();const s=stateOf(curRow());S.confettiFor=s&&s.over?id:null;S.view=s&&s.status==='playing'?'game':'lobby';render();window.scrollTo(0,0);}
 async function rematch(){const r=curRow(),s=stateOf(r);const me=mySeat(s);if(me<0)return;
@@ -700,13 +761,16 @@ function act(a,el){const k=+el.dataset.k,id=el.dataset.id;const s=S.view==='game
   case 'home':S.view='home';S.gameId=null;closeModal();render();window.scrollTo(0,0);break;
   case 'go':if(el.dataset.v==='setup')S.setup=defaultSetup();S.view=el.dataset.v;render();window.scrollTo(0,0);break;
   case 'mode':S.setup.mode=el.dataset.v;render();break;
+  case 'emo':{const e=el.dataset.v;if(!EMOJI.includes(e))break;setMyEmo(e);
+    if(S.view==='lobby')mutate(st=>{if(st.status!=='lobby')return false;const p=st.seats.find(q=>q.id===S.me.id);if(!p)return false;if(st.seats.some(q=>q!==p&&q.emo===e))return 'Someone already has that piece.';p.emo=e;});
+    else render();break;}
   case 'create':createTable(S.setup);break;
   case 'quickbots':createTable({mode:'quick',seats:['hard','easy','none']});break;
   case 'open':openTable(id);break;
   case 'take':mutate(st=>{if(st.status!=='lobby')return 'The game has already started.';const p=st.seats[k];if(!p||p.id||p.bot)return 'That seat is taken.';if(st.seats.some(q=>q.id===S.me.id))return 'You already have a seat.';
-    if(!p.open&&p.invite!==S.me.id)return 'That seat is reserved.';p.id=S.me.id;p.name=S.me.name;p.open=false;p.invite=null;});break;
+    if(!p.open&&p.invite!==S.me.id)return 'That seat is reserved.';p.id=S.me.id;p.name=S.me.name;p.open=false;p.invite=null;const used=st.seats.map(q=>q!==p&&q.emo).filter(Boolean);p.emo=!used.includes(myEmo())?myEmo():EMOJI.find(e=>!used.includes(e));});break;
   case 'leave':mutate(st=>{if(st.status!=='lobby')return false;const p=st.seats.find(q=>q.id===S.me.id);if(!p)return false;p.id=null;p.name='Open seat';p.open=true;});break;
-  case 'start':case 'startbots':mutate(st=>{if(st.status!=='lobby'||st.host!==S.me.id)return false;const used={easy:st.seats.filter(p=>p.bot==='easy').length,hard:0};
+  case 'start':case 'startbots':mutate(st=>{if(st.status!=='lobby'||st.host!==S.me.id)return false;const used={easy:st.seats.filter(p=>p.bot==='easy').length,hard:0};st.seats.forEach(p=>{if(!p.id&&!p.bot)p.emo=null;});
     if(a==='startbots')st.seats.forEach(p=>{if(!p.id&&!p.bot){p.bot='easy';p.name=BOTN.easy[used.easy++%3];p.open=false;p.invite=null;}});
     if(st.seats.some(p=>!p.id&&!p.bot))return 'Some seats are still empty.';startGame(st);});break;
   case 'cancel':mutate(st=>{if(st.host!==S.me.id)return false;st.status='cancelled';}).then(()=>{S.view='home';render();});break;
@@ -715,7 +779,7 @@ function act(a,el){const k=+el.dataset.k,id=el.dataset.id;const s=S.view==='game
   case 'roll':if(s&&s.turn===me&&s.phase==='roll')mutate(st=>{if(st.turn!==me||st.phase!=='roll'||st.over)return false;doRoll(st,me,d6(),d6());});break;
   case 'bail':mutate(st=>st.turn===me&&payBail(st,me)?undefined:'You can’t pay bail right now.');break;
   case 'usepass':mutate(st=>st.turn===me&&usePass(st,me)?undefined:false);break;
-  case 'buy':case 'nobuy':mutate(st=>st.turn===me&&buy(st,me,a==='buy')?(a==='buy'&&SFX.coin(),undefined):'Not enough cash.');break;
+  case 'buy':case 'nobuy':mutate(st=>st.turn===me&&buy(st,me,a==='buy')?undefined:'Not enough cash.');break;
   case 'paydebt':mutate(st=>st.turn===me&&payDebts(st,me)?undefined:'Still short. Raise more cash first.');break;
   case 'bankrupt':if(S.confirm!=='bk'){S.confirm='bk';render();break;}S.confirm=null;mutate(st=>{if(st.turn!==me||st.phase!=='debt')return false;bankrupt(st,me);});break;
   case 'resign':if(S.confirm!=='rs'){S.confirm='rs';render();break;}S.confirm=null;mutate(st=>{if(st.over||st.seats[me].out)return false;bankrupt(st,me,true);});break;
