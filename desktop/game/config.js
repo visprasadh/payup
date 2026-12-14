@@ -4,5 +4,15 @@
 //            username: '…', credential: '…' }]
 // These are public in the page: use a free-plan account so misuse can't cost money.
 window.PAYUP_CONFIG = {
-  turn: [],
+  // Metered free plan (Open Relay): the worst misuse can do is use up the monthly allowance.
+  turn: [{
+    urls: [
+      'turn:standard.relay.metered.ca:80',
+      'turn:standard.relay.metered.ca:80?transport=tcp',
+      'turn:standard.relay.metered.ca:443',
+      'turns:standard.relay.metered.ca:443?transport=tcp',
+    ],
+    username: 'e6439db6f79c97cefdefcad6',
+    credential: 'cDaXrrLHQVzg/a2f',
+  }],
 };
