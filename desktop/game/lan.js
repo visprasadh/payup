@@ -38,7 +38,7 @@
 
   // ---- Online: a WebSocket look-alike over the code's WebRTC room ----
   const online = q.get('online');
-  let room = null, roleA = null, wireA = null, hostPeer = null, cur = null;
+  let room = null, roleA = null, wireA = null, hostPeer = null, cur = null, blocked = false;
   function openCur() { if (cur && cur.readyState === 0 && hostPeer) { cur.readyState = 1; if (cur.onopen) cur.onopen(); } }
   function dropCur() { if (cur && cur.readyState === 1) { cur.readyState = 3; if (cur.onclose) cur.onclose(); } }
   function rtcSocket() {
@@ -55,8 +55,14 @@
       wireA.onMessage((d, ctx) => { if (ctx.peerId === hostPeer && cur && cur.readyState === 1 && cur.onmessage) cur.onmessage({ data: d }); });
       room.onPeerJoin(({ peerId }) => roleA.send('who', { target: peerId }).catch(() => { }));
       room.onPeerLeave(({ peerId }) => { if (peerId === hostPeer) { hostPeer = null; dropCur(); } });
+      room.onError(e => {
+        console.warn('[payup]', e.code, e.message);
+        if (e.code === 'peer-connect-failed' && !hostPeer) blocked = true, status(e.turnConfigured
+          ? 'Found the table, but couldn’t connect, even through the relay. Still trying…'
+          : 'Found the table, but your two networks can’t connect directly. This needs a relay (TURN) server; see the Pay Up! README. Still trying…');
+      });
       status('Finding the table “' + online + '”…');
-      setTimeout(() => { if (!everConnected) status('Still looking for “' + online + '”. Check the code with the host, and that their table is open.'); }, 25000);
+      setTimeout(() => { if (!everConnected && !blocked) status('Still looking for “' + online + '”. Check the code with the host, and that their table is open.'); }, 25000);
     }
     const s = { readyState: 0, send(d) { if (s.readyState === 1 && hostPeer) wireA.send(d, { target: hostPeer }).catch(() => { }); }, close() { } };
     cur = s; setTimeout(openCur, 0);
@@ -96,6 +102,14 @@
     });
     r.onPeerJoin(({ peerId }) => role.send('host', { target: peerId }).catch(() => { }));
     r.onPeerLeave(({ peerId }) => { linked.delete(peerId); keeper.disconnect(peerId); });
+    r.onError(e => {
+      console.warn('[payup]', e.code, e.message);
+      if (e.code === 'peer-connect-failed') {
+        status(e.turnConfigured ? 'A friend found your table but couldn’t connect, even through the relay.'
+          : 'A friend found your table but your networks can’t connect directly. This needs a relay (TURN) server; see the README.');
+        setTimeout(() => status(null), 30000);
+      }
+    });
     setTimeout(() => { s.readyState = 1; if (s.onopen) s.onopen(); }, 0);
     return s;
   }

@@ -29,11 +29,14 @@
   const normalize = s => String(s || '').trim().toLowerCase().replace(/[\s_.]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
   const valid = s => /^\d{1,2}-[a-z]+-[a-z]+$/.test(normalize(s));
 
-  // Join the room for a code. `ice` is an optional list of TURN servers.
+  // Join the room for a code. TURN relays come from config.js plus any `ice` given.
   function openRoom(code, ice) {
     const c = normalize(code);
     const cfg = { appId: 'payup.lan/v1', password: 'payup:' + c, identity: 'none' };
-    if (ice && ice.length) cfg.turnConfig = ice;
+    const turn = [...((root.PAYUP_CONFIG && root.PAYUP_CONFIG.turn) || []), ...(ice || [])];
+    if (turn.length) cfg.turnConfig = turn;
+    // ?relay=only forbids direct connections: for testing the TURN relay, or forcing it.
+    try { if (new URLSearchParams(root.location.search).get('relay') === 'only') cfg.rtcConfig = { iceTransportPolicy: 'relay' }; } catch (e) { }
     return root.PayUpRTC.joinRoom(cfg, 'table-' + c);
   }
 

@@ -41,11 +41,29 @@ as the password that encrypts the handshake; game traffic then flows directly be
 computers, encrypted. The host's computer still keeps the table, exactly as on a LAN —
 a hidden window on the host joins the room and connects each friend to the local server.
 
-Some networks (strict NATs: some mobile hotspots, offices, universities) can't connect
-directly. For those, add a TURN relay: put
-`[{"urls": "turn:…", "username": "…", "credential": "…"}]` in `turn.json` in the app's
-data folder (`~/Library/Application Support/Pay Up!` on macOS, `%APPDATA%\Pay Up!` on Windows),
-on the host and on the friend having trouble.
+### Players on different networks: the relay (TURN)
+
+Many networks can't connect directly to each other: mobile data and ISPs that use
+carrier-grade NAT, hotspots, and office or university Wi-Fi. Then a guest sees
+*"Found the table, but your two networks can't connect directly"*, and the game needs a
+TURN relay to pass traffic between them. Add one in `game/config.js`:
+
+```js
+window.PAYUP_CONFIG = {
+  turn: [{ urls: ['turn:standard.relay.metered.ca:80', 'turn:standard.relay.metered.ca:80?transport=tcp',
+                  'turns:standard.relay.metered.ca:443?transport=tcp'],
+           username: '…', credential: '…' }],
+};
+```
+
+The credentials are visible to anyone who opens the site, so use a free-plan account
+(e.g. Metered's free plan); the worst misuse can do is use up its monthly allowance.
+A Pay Up! game sends very little data, so the allowance goes a long way. The desktop app
+reads the same file, and also `turn.json` in its data folder (`~/Library/Application
+Support/Pay Up!` on macOS, `%APPDATA%\\Pay Up!` on Windows) with the same list.
+
+To test the relay, add `relay=only` to the table's address (e.g.
+`table.html?relay=only&online=7-tiger-harbour`); this forbids direct connections.
 
 ## How it works
 
